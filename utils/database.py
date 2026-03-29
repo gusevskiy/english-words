@@ -1,3 +1,5 @@
+# database.py — вся работа с SQLite базой данных
+
 import sqlite3
 import os
 
@@ -11,7 +13,6 @@ def get_db_path():
         from android.storage import app_storage_path
         return os.path.join(app_storage_path(), 'words.db')
     except ImportError:
-        # Режим разработки на ПК
         here = os.path.dirname(os.path.abspath(__file__))
         return os.path.join(here, 'words.db')
 
@@ -26,7 +27,6 @@ class DB:
         return sqlite3.connect(self.path)
 
     def _init(self):
-        """Создать таблицу если её нет."""
         con = self._connect()
         con.execute('''
             CREATE TABLE IF NOT EXISTS words (
@@ -35,6 +35,14 @@ class DB:
                 translate TEXT NOT NULL
             )
         ''')
+        con.execute("""
+            CREATE TABLE IF NOT EXISTS notes (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                title      TEXT NOT NULL,
+                body       TEXT NOT NULL DEFAULT '',
+                created_at TEXT DEFAULT (datetime('now', 'localtime'))
+            )
+        """)
         con.commit()
         con.close()
 
@@ -95,12 +103,59 @@ class DB:
                 ' WHERE word LIKE ? ORDER BY word',
                 (text + '%',)
             )
-
         rows = [dict(r) for r in cur.fetchall()]
         con.close()
         return rows
 
-    # ---------- вспомогательное ----------
+    def note_add(self, title, body=''):
+        title = title.strip()
+        if not title:
+            return None
+        con = self._connect()
+        cur = con.cursor()
+        cur.execute('INSERT INTO notes (title, body) VALUES (?, ?)', (title, body.strip()))
+        con.commit()
+        new_id = cur.lastrowid
+        con.close()
+        return new_id
+
+    def note_save(self, note_id, title, body):
+        con = self._connect()
+        con.execute('UPDATE notes SET title = ?, body = ? WHERE id = ?',
+                    (title.strip(), body.strip(), note_id))
+        con.commit()
+        con.close()
+
+    def note_delete(self, note_id):
+        con = self._connect()
+        con.execute('DELETE FROM notes WHERE id = ?', (note_id,))
+        con.commit()
+        con.close()
+
+    def notes_all(self):
+        con = self._connect()
+        con.row_factory = sqlite3.Row
+        cur = con.cursor()
+        cur.execute('SELECT id, title, body, created_at FROM notes ORDER BY title')
+        rows = [dict(r) for r in cur.fetchall()]
+        con.close()
+        return rows
+
+    def notes_search(self, text):
+        text = text.strip()
+        con = self._connect()
+        con.row_factory = sqlite3.Row
+        cur = con.cursor()
+        if text == '':
+            cur.execute('SELECT id, title, body, created_at FROM notes ORDER BY title')
+        else:
+            cur.execute(
+                'SELECT id, title, body, created_at FROM notes WHERE title LIKE ? ORDER BY title',
+                (text + '%',)
+            )
+        rows = [dict(r) for r in cur.fetchall()]
+        con.close()
+        return rows
 
     @staticmethod
     def _is_cyrillic(text):
