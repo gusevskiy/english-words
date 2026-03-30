@@ -23,18 +23,20 @@ from kivy.uix.label import Label            # текстовый лейбл (н�
 from kivy.uix.screenmanager import ScreenManager, Screen, NoTransition
 from kivy.core.window import Window         # окно приложения
 from kivy.metrics import dp                 # dp (density-independent pixels) —
+from kivy.utils import platform
                                              # размеры в dp одинаковы на всех
                                              # экранах независимо от плотности
 from kivy.clock import Clock                # таймер: запустить что-то через N секунд
 
-from utils.database import DB   # наш модуль работы с базой данных
+from database import DB   # наш модуль работы с базой данных
 
 
 # -----------------------------------------------------------------------------
 # Размер окна на ПК — имитируем экран телефона.
 # На Android эта строка не имеет эффекта, там окно всегда на весь экран.
 # -----------------------------------------------------------------------------
-Window.size = (400, 700)
+if platform != 'android':
+    Window.size = (400, 700)  # только на ПК)
 
 
 # =============================================================================

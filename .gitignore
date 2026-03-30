@@ -8,3 +8,10 @@ wheels/
 
 # Virtual environments
 .venv
+
+*.db
+*.lock
+*.buildozer
+*.apk
+*.toml
+*.python-version
