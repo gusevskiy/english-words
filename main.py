@@ -561,6 +561,130 @@ class NotesScreen(Screen):
 
 
 # =============================================================================
+# КЛАСС DatabaseScreen — экран управления файлом базы данных
+# =============================================================================
+class DatabaseScreen(Screen):
+    def __init__(self, db, on_pick_file, on_save, **kwargs):
+        super().__init__(**kwargs)
+        self.db = db
+        self.on_pick_file = on_pick_file
+        self.on_save = on_save
+        self._build()
+
+    def _build(self):
+        root = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(10))
+        set_bg(root, BG)
+
+        title = Label(
+            text='Файл базы данных',
+            color=TEXT_MAIN,
+            font_size=dp(18),
+            bold=True,
+            size_hint_y=None,
+            height=dp(36),
+            halign='left',
+            valign='middle'
+        )
+        title.bind(size=lambda w, s: setattr(w, 'text_size', s))
+        root.add_widget(title)
+
+        desc = Label(
+            text='Здесь можно выбрать файл .db из памяти устройства или сохранить текущие изменения обратно в исходный файл.',
+            color=TEXT_DIM,
+            font_size=dp(13),
+            size_hint_y=None,
+            height=dp(56),
+            halign='left',
+            valign='middle'
+        )
+        desc.bind(size=lambda w, s: setattr(w, 'text_size', s))
+        root.add_widget(desc)
+
+        info_box = BoxLayout(orientation='vertical', size_hint_y=None, height=dp(130), padding=dp(10))
+        set_bg(info_box, ROW_ODD)
+
+        self.lbl_file_title = Label(
+            text='Текущий файл',
+            color=ACCENT,
+            font_size=dp(12),
+            bold=True,
+            size_hint_y=None,
+            height=dp(24),
+            halign='left',
+            valign='middle'
+        )
+        self.lbl_file_title.bind(size=lambda w, s: setattr(w, 'text_size', s))
+        info_box.add_widget(self.lbl_file_title)
+
+        self.lbl_file_status = Label(
+            text='',
+            color=TEXT_MAIN,
+            font_size=dp(14),
+            halign='left',
+            valign='top'
+        )
+        self.lbl_file_status.bind(size=lambda w, s: setattr(w, 'text_size', s))
+        info_box.add_widget(self.lbl_file_status)
+        root.add_widget(info_box)
+
+        btn_pick = Button(
+            text='ВЫБРАТЬ ФАЙЛ БД',
+            size_hint_y=None,
+            height=dp(44),
+            font_size=dp(14),
+            bold=True,
+            background_normal='',
+            background_color=BTN_CLR,
+            color=TEXT_MAIN
+        )
+        btn_pick.bind(on_release=lambda *a: self.on_pick_file())
+        root.add_widget(btn_pick)
+
+        btn_save = Button(
+            text='СОХРАНИТЬ В ИСХОДНЫЙ ФАЙЛ',
+            size_hint_y=None,
+            height=dp(44),
+            font_size=dp(14),
+            bold=True,
+            background_normal='',
+            background_color=BTN_SAVE,
+            color=(1, 1, 1, 1)
+        )
+        btn_save.bind(on_release=self.on_save)
+        root.add_widget(btn_save)
+
+        self.lbl_action_status = Label(
+            text='',
+            color=TEXT_DIM,
+            font_size=dp(12),
+            size_hint_y=None,
+            height=dp(24),
+            halign='left',
+            valign='middle'
+        )
+        self.lbl_action_status.bind(size=lambda w, s: setattr(w, 'text_size', s))
+        root.add_widget(self.lbl_action_status)
+
+        filler = BoxLayout()
+        root.add_widget(filler)
+
+        self.add_widget(root)
+
+    def update_file_info(self):
+        if self.db.has_original_file():
+            filename = self.db.get_original_filename()
+            self.lbl_file_status.text = f'{filename}\nФайл подключен и готов к сохранению изменений.'
+            self.lbl_file_status.color = TEXT_MAIN
+        else:
+            self.lbl_file_status.text = 'Файл еще не выбран.\nМожно создать новую базу или загрузить существующий .db.'
+            self.lbl_file_status.color = TEXT_DIM
+
+    def set_action_status(self, text, color):
+        self.lbl_action_status.text = text
+        self.lbl_action_status.color = color
+
+
+# =============================================================================
 # КЛАСС DictApp — главное приложение
 # =============================================================================
 class DictApp(App):
@@ -571,6 +695,12 @@ class DictApp(App):
         # Создаем экраны для главного таб-бара (отдельные экземпляры)
         self.words_screen_main = WordsScreen(self.db, name='words')
         self.notes_screen_main = NotesScreen(self.db, name='notes')
+        self.database_screen_main = DatabaseScreen(
+            self.db,
+            on_pick_file=self.show_file_picker,
+            on_save=self._save_to_original,
+            name='database'
+        )
         
         # Создаем главный интерфейс
         main_widget = self._create_main_widget()
@@ -585,6 +715,7 @@ class DictApp(App):
         
         # Показываем главный экран
         self.sm.current = 'main'
+        self.update_save_status()
         
         # Если нет файла, показываем попап
         if not self.db.has_original_file():
@@ -597,53 +728,11 @@ class DictApp(App):
         root = BoxLayout(orientation='vertical')
         set_bg(root, BG)
         
-        # Верхняя панель
-        top_bar = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(4))
-        set_bg(top_bar, TAB_BG)
-        
-        # Кнопка выбора файла
-        self.btn_pick_file = Button(
-            text='📂 ВЫБРАТЬ ФАЙЛ',
-            font_size=dp(11),
-            size_hint_x=None,
-            width=dp(90),
-            background_normal='',
-            background_color=BTN_CLR,
-            color=TEXT_MAIN
-        )
-        self.btn_pick_file.bind(on_release=lambda *a: self.show_file_picker())
-        
-        # Кнопка сохранения
-        self.btn_save = Button(
-            text='💾 СОХРАНИТЬ',
-            font_size=dp(11),
-            size_hint_x=None,
-            width=dp(90),
-            background_normal='',
-            background_color=BTN_SAVE,
-            color=(1, 1, 1, 1)
-        )
-        self.btn_save.bind(on_release=self._save_to_original)
-        
-        # Статус
-        self.save_status = Label(
-            text='',
-            font_size=dp(10),
-            color=TEXT_DIM,
-            size_hint_x=1,
-            halign='center'
-        )
-        self.save_status.bind(size=lambda w, s: setattr(w, 'text_size', s))
-        
-        top_bar.add_widget(self.save_status)
-        top_bar.add_widget(self.btn_pick_file)
-        top_bar.add_widget(self.btn_save)
-        root.add_widget(top_bar)
-        
         # Создаем ScreenManager для табов (используем отдельные экраны)
         self.sm_tabs = ScreenManager(transition=NoTransition())
         self.sm_tabs.add_widget(self.words_screen_main)
         self.sm_tabs.add_widget(self.notes_screen_main)
+        self.sm_tabs.add_widget(self.database_screen_main)
         root.add_widget(self.sm_tabs)
         
         # Таб-бар
@@ -669,9 +758,20 @@ class DictApp(App):
             color=TEXT_DIM
         )
         self.tab_notes.bind(on_release=lambda *a: self._switch_tab('notes'))
+
+        self.tab_database = Button(
+            text='💾  База',
+            font_size=dp(14),
+            bold=True,
+            background_normal='',
+            background_color=TAB_BG,
+            color=TEXT_DIM
+        )
+        self.tab_database.bind(on_release=lambda *a: self._switch_tab('database'))
         
         tab_bar.add_widget(self.tab_words)
         tab_bar.add_widget(self.tab_notes)
+        tab_bar.add_widget(self.tab_database)
         root.add_widget(tab_bar)
         
         return root
@@ -691,42 +791,36 @@ class DictApp(App):
     def _save_to_original(self, *args):
         """Сохранить изменения в исходный файл"""
         if not self.db.has_original_file():
-            self.save_status.text = 'Сначала выберите файл'
-            self.save_status.color = BTN_DEL
+            self.database_screen_main.set_action_status('Сначала выберите файл', BTN_DEL)
             Clock.schedule_once(lambda dt: self.update_save_status(), 2)
             return
         
-        self.save_status.text = 'Сохранение...'
-        self.save_status.color = ACCENT
+        self.database_screen_main.set_action_status('Сохранение...', ACCENT)
         
         if self.db.save_to_original():
-            self.save_status.text = '✓ Сохранено'
-            self.save_status.color = (0.3, 0.8, 0.3, 1)
+            self.database_screen_main.set_action_status('✓ Сохранено', (0.3, 0.8, 0.3, 1))
             Clock.schedule_once(lambda dt: self.update_save_status(), 2)
         else:
-            self.save_status.text = '✗ Ошибка сохранения'
-            self.save_status.color = BTN_DEL
+            self.database_screen_main.set_action_status('✗ Ошибка сохранения', BTN_DEL)
     
     def update_save_status(self, *args):
         """Обновить статус сохранения"""
-        if self.db.has_original_file():
-            filename = self.db.get_original_filename()
-            # Обрезаем длинное имя файла
-            if len(filename) > 25:
-                filename = filename[:22] + '...'
-            self.save_status.text = f'📄 {filename}'
-            self.save_status.color = TEXT_DIM
-        else:
-            self.save_status.text = '📂 Нет файла - нажмите "ВЫБРАТЬ ФАЙЛ"'
-            self.save_status.color = TEXT_DIM
+        self.database_screen_main.update_file_info()
+        if not self.database_screen_main.lbl_action_status.text.startswith('✗'):
+            self.database_screen_main.set_action_status('', TEXT_DIM)
     
     def _switch_tab(self, screen_name):
         """Переключение между табами"""
         self.sm_tabs.current = screen_name
-        for btn in (self.tab_words, self.tab_notes):
+        for btn in (self.tab_words, self.tab_notes, self.tab_database):
             btn.background_color = TAB_BG
             btn.color = TEXT_DIM
-        active = self.tab_words if screen_name == 'words' else self.tab_notes
+        active_map = {
+            'words': self.tab_words,
+            'notes': self.tab_notes,
+            'database': self.tab_database,
+        }
+        active = active_map[screen_name]
         active.background_color = ACCENT
         active.color = (1, 1, 1, 1)
 
