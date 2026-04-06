@@ -28,7 +28,7 @@ version = 0.1
 # Зависимости Python которые нужно собрать под Android
 # kivy       — фреймворк интерфейса
 # sqlite3    — встроен в Android, но прописать нужно чтобы python нашёл модуль
-requirements = python3,kivy==2.3.0,sqlite3
+requirements = python3,kivy,android
 
 # Ориентация экрана
 # portrait  — только вертикальная
@@ -51,7 +51,7 @@ icon.filename = %(source.dir)s/icon.png
 android.minapi = 21
 
 # Версия Android SDK используемая при сборке
-android.api = 33
+android.api = 30
 
 # Архитектуры процессоров
 # arm64-v8a  — все современные телефоны (64-bit ARM)
@@ -62,7 +62,7 @@ android.archs = arm64-v8a
 # Разрешения — нашему приложению не нужны
 # База данных хранится во внутренней памяти приложения — доступ без разрешений
 # Если понадобится экспорт на SD-карту, добавить:
-# android.permissions = WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
+android.permissions = READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE, MANAGE_EXTERNAL_STORAGE
 
 # Резервное копирование — разрешить Android бэкапить данные приложения
 # Полезно: при переустановке слова не потеряются
@@ -79,3 +79,7 @@ log_level = 2
 
 # Предупреждать если запускается от root — лучше не запускать buildozer от root
 warn_on_root = 0
+
+
+# Добавить в разрешения для Android 11+:
+android.gradle_dependencies = 'androidx.documentfile:documentfile:1.0.1'
