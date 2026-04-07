@@ -6,7 +6,6 @@ import sqlite3
 import os
 import shutil
 from kivy.utils import platform
-from jnius import autoclass
 
 
 class DB:
@@ -36,6 +35,7 @@ class DB:
         return os.path.join(here, self.LOCAL_DB_NAME)
 
     def _copy_android_uri_to_local(self, uri):
+        from jnius import autoclass
 
         Uri = autoclass('android.net.Uri')
         PythonActivity = autoclass('org.kivy.android.PythonActivity')
@@ -57,6 +57,7 @@ class DB:
             input_stream.close()
 
     def _copy_local_to_android_uri(self, uri):
+        from jnius import autoclass
 
         Uri = autoclass('android.net.Uri')
         PythonActivity = autoclass('org.kivy.android.PythonActivity')

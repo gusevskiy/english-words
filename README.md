@@ -1,11 +1,14 @@
 # English Words — словарь на Python + Kivy для Android
 
-Простое приложение для хранения слов и фраз с переводом.  
+Простое приложение для хранения слов и фраз с переводом.
 Перевоплощение [старого проекта](https://github.com/gusevskiy/WTB) написаного во времена когда не было LLM с помощью claude    
 
 ### Я преследовал идею записи и ее перевода в понятную мне. Да есть похожий функционал в любых переводчиках, но они переводят на разных уровнях плюс часто по разному и нельзя сохранить в избранное именно свой вариант если предложенный перевод не нравится. Я же хотел сохранять именно как мне надо чтоб быть уверенным в том что я скажу, да пусть это будет членораздельное предложение, но максимально понятное.
 
-Две вкладки: **Слова** (пары слово/перевод) и **Заметки** (правила, грамматика, что угодно).
+Три вкладки:
+- **Слова** — пары слово/перевод
+- **Заметки** — правила, грамматика, что угодно
+- **База** — импорт старой БД и выгрузка текущей базы
 
 <img src="app.png">
 
@@ -17,7 +20,7 @@ english-words/
 ├── database.py      — работа с SQLite
 ├── buildozer.spec   — конфиг сборки APK
 ├── icon.png         — иконка приложения (512×512, добавить самому)
-└── words.db         — база данных (создаётся автоматически при первом запуске)
+└── words.db         — локальная база данных приложения
 ```
 
 ---
@@ -28,9 +31,9 @@ english-words/
 uv init
 # WARNING uv creates a venv without pip. But it is needed for buildozer.
 uv venv --seed  # creates a venv with pip
-uv add buildozer cython kivy
+uv add buildozer cython kivy androidstorage4kivy
 
-python main.py
+python3 main.py
 ```
 
 ---
@@ -68,21 +71,32 @@ apt-get install -y \
 ```python
 from google.colab import files
 uploaded = files.upload()
-# Загрузить: main.py, database.py, buildozer.spec
+# Загрузить: main.py, database.py, buildozer.spec, README.md
 # Если есть иконка — загрузить icon.png тоже
+# Для release-сборки также загрузить my-release-key.jks
 ```
 
-### Шаг 4 — Собрать APK
+### Шаг 4 — Настроить release-подпись
+
+```python
+import os
+os.environ["P4A_RELEASE_KEYSTORE"] = "/content/my-release-key.jks"
+os.environ["P4A_RELEASE_KEYALIAS"] = "englishwords"
+os.environ["P4A_RELEASE_KEYSTORE_PASSWD"] = "YOUR_KEYSTORE_PASSWORD"
+os.environ["P4A_RELEASE_KEYALIAS_PASSWD"] = "YOUR_ALIAS_PASSWORD"
+```
+
+### Шаг 5 — Собрать APK
 
 ```python
 %%bash
-yes | buildozer android debug 2>&1 | tail -50
+yes | buildozer android release 2>&1 | tail -50
 ```
 
 `yes |` автоматически принимает все лицензии Android SDK.  
 Первая сборка занимает **15–25 минут** — скачивает Android SDK, NDK, компилирует Python под ARM. Это нормально, просто ждать.
 
-### Шаг 5 — Скачать APK
+### Шаг 6 — Скачать APK
 
 ```python
 from google.colab import files
@@ -117,12 +131,12 @@ sudo apt install android-tools-adb
 
 # Подключить телефон, разрешить отладку на экране телефона
 adb devices                              # убедиться что телефон виден
-adb install bin/englishwords-0.1-debug.apk
+adb install bin/*-release.apk
 ```
 
-### Способ 3 (мой вариант)
+### Способ 3 — через release APK
 
-#### через yandex dick
+Собрать `release` APK одним и тем же ключом и устанавливать поверх старой версии.
 
 ---
 
@@ -130,11 +144,16 @@ adb install bin/englishwords-0.1-debug.apk
 
 **Важно: не удалять приложение** — иначе база данных удалится вместе с ним.
 
-Обновлять нужно поверх установленного:
+Обновлять нужно поверх установленного приложения и обязательно:
+- использовать тот же `package.name` и `package.domain`
+- использовать тот же `keystore`
+- увеличивать `android.numeric_version`
+
+Через `adb`:
 
 ```bash
-# Через adb — флаг -r заменяет приложение, данные остаются
-adb install -r bin/englishwords-0.1-debug.apk
+# Флаг -r заменяет приложение, данные остаются
+adb install -r bin/*-release.apk
 ```
 
 Или скинуть новый APK через Telegram → установить → Android спросит «обновить?» → согласиться.  
@@ -144,7 +163,7 @@ adb install -r bin/englishwords-0.1-debug.apk
 
 ## Где хранится база данных
 
-На Android база лежит во внутренней папке приложения:
+На Android рабочая база лежит во внутренней папке приложения:
 ```
 /data/data/org.englishwords/files/words.db
 ```
@@ -153,6 +172,20 @@ adb install -r bin/englishwords-0.1-debug.apk
 - ✅ Сохраняется при обновлении приложения
 - ✅ Бэкапится Google если включен Google Backup
 - ❌ Удаляется при полном удалении приложения
+
+## Как работает база
+
+Сценарий сейчас такой:
+
+1. При первом запуске приложение создает свою локальную `words.db`
+2. Если у тебя уже есть старая база, во вкладке **База** можно нажать `Выбрать файл БД`
+3. Выбранный `.db` копируется внутрь приложения и становится текущей рабочей базой
+4. На Android кнопка `Выгрузить в удаленное хранилище` открывает `Поделиться`, где можно выбрать Яндекс Диск
+
+Важно:
+- приложение работает с локальной копией базы
+- выгрузка в Яндекс Диск сейчас идет через Android share sheet
+- при такой схеме Android может создавать временные копии в `Documents/English Words`
 
 ---
 
@@ -178,6 +211,30 @@ icon.filename = %(source.dir)s/icon.png
 ```
 
 Buildozer сам нарежет нужные размеры для всех плотностей экрана.
+
+---
+
+## Release-сборка
+
+Для обновлений поверх старой версии нужен один и тот же ключ подписи.
+
+Создать ключ один раз:
+
+```bash
+keytool -genkey -v \
+  -keystore my-release-key.jks \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000 \
+  -alias englishwords
+```
+
+Дальше:
+- хранить `my-release-key.jks`
+- не менять `alias`
+- не терять пароли
+- всегда собирать release этим же ключом
+- перед каждым релизом увеличивать `android.numeric_version` в `buildozer.spec`
 
 ---
 
@@ -208,5 +265,14 @@ uv pip install buildozer cython setuptools
 **Colab: buildozer запущен от root**  
 Использовать `yes |` перед командой — он автоматически отвечает на все вопросы:
 ```bash
-yes | buildozer android debug
+yes | buildozer android release
 ```
+
+**Новая версия не ставится поверх старой**
+- проверить, что `package.name` и `package.domain` не менялись
+- использовать тот же `my-release-key.jks`
+- увеличить `android.numeric_version`
+
+**Выгрузка на Android**
+- база выгружается через системное меню `Поделиться`
+- для отправки в облако выбрать Яндекс Диск в списке приложений
