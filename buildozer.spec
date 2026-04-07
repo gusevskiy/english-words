@@ -1,7 +1,8 @@
 # =============================================================================
 # buildozer.spec — конфигурация сборки APK для Android
 # Положить рядом с main.py и database.py
-# Сборка: buildozer android debug
+# Сборка debug:   buildozer android debug
+# Сборка release: buildozer android release
 # =============================================================================
 
 [app]
@@ -25,10 +26,14 @@ source.include_exts = py
 # Версия приложения — менять при каждом обновлении
 version = 0.1
 
+# Android versionCode — ДОЛЖЕН расти при каждом обновлении APK
+# Пример: 1, 2, 3, 4 ...
+android.numeric_version = 1
+
 # Зависимости Python которые нужно собрать под Android
 # kivy       — фреймворк интерфейса
 # sqlite3    — встроен в Android, но прописать нужно чтобы python нашёл модуль
-requirements = python3,kivy,android
+requirements = python3,kivy,android,androidstorage4kivy
 
 # Ориентация экрана
 # portrait  — только вертикальная
@@ -59,6 +64,10 @@ android.api = 30
 # Можно указать оба через запятую — APK будет больше но универсальнее
 android.archs = arm64-v8a
 
+# Что собирать для релиза
+# apk удобно ставить напрямую поверх предыдущей версии
+android.release_artifact = apk
+
 # Разрешения — нашему приложению не нужны
 # База данных хранится во внутренней памяти приложения — доступ без разрешений
 # Если понадобится экспорт на SD-карту, добавить:
@@ -67,6 +76,37 @@ android.permissions = READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE, MANAGE_EXTE
 # Резервное копирование — разрешить Android бэкапить данные приложения
 # Полезно: при переустановке слова не потеряются
 android.allow_backup = True
+
+# -----------------------------------------------------------------------------
+# RELEASE ПОДПИСЬ
+# -----------------------------------------------------------------------------
+# Чтобы новая версия ставилась ПОВЕРХ старой, релизный APK должен быть подписан
+# тем же самым keystore, что и предыдущая версия.
+#
+# Ключ создается ОДИН раз, потом этот .jks нужно хранить у себя и всегда
+# использовать повторно, в том числе в Google Colab.
+#
+# Пример создания ключа:
+# keytool -genkey -v \
+#   -keystore my-release-key.jks \
+#   -keyalg RSA \
+#   -keysize 2048 \
+#   -validity 10000 \
+#   -alias englishwords
+#
+# Перед release-сборкой экспортируй переменные окружения:
+android.keystore = my-release-key.jks
+android.keystore_passwd = 3190506
+android.keyalias = englishwords
+android.keyalias_passwd = 3190506
+#
+# После этого собирай:
+# buildozer android release
+#
+# ВАЖНО:
+# 1. Не менять package.name и package.domain
+# 2. Не терять .jks и пароли
+# 3. Увеличивать android.numeric_version при каждом новом релизе
 
 # =============================================================================
 # BUILDOZER — настройки самого инструмента сборки

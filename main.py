@@ -40,6 +40,9 @@ BTN_DEL   = (0.60, 0.15, 0.15, 1)
 BTN_CLR   = (0.22, 0.26, 0.32, 1)
 BTN_SAVE  = (0.15, 0.45, 0.70, 1)
 
+ANDROID_REQ_OPEN_DB = 4101
+ANDROID_REQ_CREATE_DB = 4102
+
 
 def set_bg(widget, color):
     with widget.canvas.before:
@@ -72,8 +75,8 @@ class FilePickerPopup(Popup):
         
         # Описание
         desc = Label(
-            text='Выберите файл .db из памяти устройства\n'
-                 '(Яндекс Диск, Google Drive, Downloads и т.д.)',
+            text='Приложение всегда работает со своей локальной базой words.db.\n'
+                 'Если выбрать файл .db, он будет скопирован внутрь приложения.',
             font_size=dp(13),
             color=TEXT_DIM,
             size_hint_y=None,
@@ -108,18 +111,6 @@ class FilePickerPopup(Popup):
         self.lbl_status.bind(size=lambda w, s: setattr(w, 'text_size', s))
         root.add_widget(self.lbl_status)
         
-        # Кнопка создания новой БД
-        btn_new = Button(
-            text='✨ СОЗДАТЬ НОВУЮ БАЗУ',
-            font_size=dp(13),
-            size_hint_y=None,
-            height=dp(40),
-            background_normal='',
-            background_color=BTN_ADD
-        )
-        btn_new.bind(on_release=self._create_new)
-        root.add_widget(btn_new)
-        
         # Кнопка отмены
         btn_cancel = Button(
             text='ОТМЕНА',
@@ -138,10 +129,13 @@ class FilePickerPopup(Popup):
         """Открыть системный диалог выбора файла"""
         if platform == 'android':
             try:
-                from android.storage import choose_document
-                choose_document('application/x-sqlite3', callback=self._on_file_selected)
-            except:
-                self.lbl_status.text = 'Функция выбора файла доступна только на Android'
+                app = App.get_running_app()
+                app.open_android_document_picker(
+                    self._on_file_selected,
+                    self._on_android_picker_error
+                )
+            except Exception as e:
+                self.lbl_status.text = f'✗ Не удалось открыть выбор файла: {e}'
                 self.lbl_status.color = BTN_DEL
         else:
             # На ПК используем простой диалог
@@ -177,27 +171,19 @@ class FilePickerPopup(Popup):
             self.lbl_status.color = ACCENT
             
             if self.db.load_from_uri(uri):
-                filename = self.db.get_original_filename()
-                self.lbl_status.text = f'✓ Загружено: {filename}'
+                self.lbl_status.text = '✓ Файл загружен в локальную words.db'
                 self.lbl_status.color = (0.3, 0.8, 0.3, 1)
                 
                 # Закрываем попап и вызываем колбэк
                 Clock.schedule_once(lambda dt: self._close_and_notify(), 1)
             else:
-                self.lbl_status.text = '✗ Ошибка загрузки файла'
+                details = self.db.last_error or 'неизвестная ошибка'
+                self.lbl_status.text = f'✗ Ошибка загрузки: {details}'
                 self.lbl_status.color = BTN_DEL
-    
-    def _create_new(self, *args):
-        """Создать новую пустую базу данных"""
-        self.lbl_status.text = 'Создание новой базы...'
-        
-        self.db.original_path = None
-        self.db._init()
-        
-        self.lbl_status.text = '✓ Создана новая база'
-        self.lbl_status.color = (0.3, 0.8, 0.3, 1)
-        
-        Clock.schedule_once(lambda dt: self._close_and_notify(), 1)
+
+    def _on_android_picker_error(self, message):
+        self.lbl_status.text = f'✗ {message}'
+        self.lbl_status.color = BTN_DEL
     
     def _close_and_notify(self):
         """Закрыть попап и уведомить приложение"""
@@ -564,11 +550,11 @@ class NotesScreen(Screen):
 # КЛАСС DatabaseScreen — экран управления файлом базы данных
 # =============================================================================
 class DatabaseScreen(Screen):
-    def __init__(self, db, on_pick_file, on_save, **kwargs):
+    def __init__(self, db, on_pick_file, on_export, **kwargs):
         super().__init__(**kwargs)
         self.db = db
         self.on_pick_file = on_pick_file
-        self.on_save = on_save
+        self.on_export = on_export
         self._build()
 
     def _build(self):
@@ -589,11 +575,11 @@ class DatabaseScreen(Screen):
         root.add_widget(title)
 
         desc = Label(
-            text='Здесь можно выбрать файл .db из памяти устройства или сохранить текущие изменения обратно в исходный файл.',
+            text='У приложения всегда есть своя локальная words.db. Можно подключить старую базу из хранилища или периодически выгружать текущую базу наружу.',
             color=TEXT_DIM,
             font_size=dp(13),
             size_hint_y=None,
-            height=dp(56),
+            height=dp(78),
             halign='left',
             valign='middle'
         )
@@ -640,18 +626,18 @@ class DatabaseScreen(Screen):
         btn_pick.bind(on_release=lambda *a: self.on_pick_file())
         root.add_widget(btn_pick)
 
-        btn_save = Button(
-            text='СОХРАНИТЬ В ИСХОДНЫЙ ФАЙЛ',
+        btn_export = Button(
+            text='ВЫГРУЗИТЬ В УДАЛЕННОЕ ХРАНИЛИЩЕ',
             size_hint_y=None,
             height=dp(44),
             font_size=dp(14),
             bold=True,
             background_normal='',
-            background_color=BTN_SAVE,
+            background_color=ACCENT,
             color=(1, 1, 1, 1)
         )
-        btn_save.bind(on_release=self.on_save)
-        root.add_widget(btn_save)
+        btn_export.bind(on_release=lambda *a: self.on_export())
+        root.add_widget(btn_export)
 
         self.lbl_action_status = Label(
             text='',
@@ -672,16 +658,25 @@ class DatabaseScreen(Screen):
 
     def update_file_info(self):
         if self.db.has_original_file():
-            filename = self.db.get_original_filename()
-            self.lbl_file_status.text = f'{filename}\nФайл подключен и готов к сохранению изменений.'
-            self.lbl_file_status.color = TEXT_MAIN
+            original_name = self.db.get_original_filename()
+            self.lbl_file_status.text = (
+                f'Локальная база приложения:\n{self.db.local_path}\n\n'
+                f'Последний выбранный файл:\n{original_name}'
+            )
         else:
-            self.lbl_file_status.text = 'Файл еще не выбран.\nМожно создать новую базу или загрузить существующий .db.'
-            self.lbl_file_status.color = TEXT_DIM
+            self.lbl_file_status.text = (
+                f'Локальная база приложения:\n{self.db.local_path}\n\n'
+                'Файл из хранилища пока не выбирался'
+            )
+        self.lbl_file_status.color = TEXT_MAIN
 
     def set_action_status(self, text, color):
         self.lbl_action_status.text = text
         self.lbl_action_status.color = color
+
+    def clear_action_status(self):
+        self.lbl_action_status.text = ''
+        self.lbl_action_status.color = TEXT_DIM
 
 
 # =============================================================================
@@ -691,6 +686,7 @@ class DictApp(App):
     
     def build(self):
         self.db = DB()
+        self._android_result_handlers = {}
         
         # Создаем экраны для главного таб-бара (отдельные экземпляры)
         self.words_screen_main = WordsScreen(self.db, name='words')
@@ -698,7 +694,7 @@ class DictApp(App):
         self.database_screen_main = DatabaseScreen(
             self.db,
             on_pick_file=self.show_file_picker,
-            on_save=self._save_to_original,
+            on_export=self.export_to_storage,
             name='database'
         )
         
@@ -717,11 +713,102 @@ class DictApp(App):
         self.sm.current = 'main'
         self.update_save_status()
         
-        # Если нет файла, показываем попап
-        if not self.db.has_original_file():
-            Clock.schedule_once(lambda dt: self.show_file_picker(), 0.5)
-        
         return self.sm
+
+    def _on_export_uri_selected(self, uri):
+        """Колбэк после выбора места сохранения на Android."""
+        if not uri:
+            self.database_screen_main.set_action_status(
+                '✗ Место не выбрано', BTN_DEL
+            )
+            return
+        self.db.original_path = uri
+        self.db.original_kind = 'document'
+        self.db.original_name = 'words.db'
+        self.update_save_status()
+        if self.db.save_to_original():
+            self.database_screen_main.set_action_status(
+                '✓ База выгружена. Повторная выгрузка — в тот же файл', (0.3, 0.8, 0.3, 1)
+            )
+        else:
+            self.db.original_path = None
+            self.database_screen_main.set_action_status(
+                f'✗ Ошибка: {self.db.last_error}', BTN_DEL
+            )
+
+    def _ensure_android_result_binding(self):
+        if platform != 'android':
+            return
+        if getattr(self, '_android_result_bound', False):
+            return
+
+        from android import activity
+        activity.bind(on_activity_result=self._on_android_activity_result)
+        self._android_result_bound = True
+
+    def _on_android_activity_result(self, request_code, result_code, intent):
+        handler = self._android_result_handlers.pop(request_code, None)
+        if not handler:
+            return
+
+        uri = None
+        if intent is not None:
+            try:
+                data = intent.getData()
+                if data is not None:
+                    uri = data.toString()
+                    try:
+                        from jnius import autoclass
+                        Intent = autoclass('android.content.Intent')
+                        PythonActivity = autoclass('org.kivy.android.PythonActivity')
+                        flags = intent.getFlags() & (
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION |
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                        PythonActivity.mActivity.getContentResolver().takePersistableUriPermission(data, flags)
+                    except Exception:
+                        pass
+            except Exception:
+                uri = None
+
+        Clock.schedule_once(lambda dt: handler(uri), 0)
+
+    def open_android_document_picker(self, on_uri, on_error=None):
+        try:
+            self._ensure_android_result_binding()
+            from jnius import autoclass
+
+            Intent = autoclass('android.content.Intent')
+            PythonActivity = autoclass('org.kivy.android.PythonActivity')
+
+            self._android_result_handlers[ANDROID_REQ_OPEN_DB] = on_uri
+
+            intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+            intent.setType('*/*')
+            PythonActivity.mActivity.startActivityForResult(intent, ANDROID_REQ_OPEN_DB)
+        except Exception as e:
+            if on_error:
+                on_error(f'Не удалось открыть выбор файла: {e}')
+
+    def open_android_create_document(self, filename, on_uri, on_error=None):
+        try:
+            self._ensure_android_result_binding()
+            from jnius import autoclass
+
+            Intent = autoclass('android.content.Intent')
+            PythonActivity = autoclass('org.kivy.android.PythonActivity')
+
+            self._android_result_handlers[ANDROID_REQ_CREATE_DB] = on_uri
+
+            intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+            intent.setType('application/octet-stream')
+            intent.putExtra(Intent.EXTRA_TITLE, filename)
+            PythonActivity.mActivity.startActivityForResult(intent, ANDROID_REQ_CREATE_DB)
+        except Exception as e:
+            if on_error:
+                on_error(f'Не удалось открыть окно сохранения: {e}')
     
     def _create_main_widget(self):
         """Создать главный интерфейс с табами"""
@@ -784,30 +871,98 @@ class DictApp(App):
     def _on_file_loaded(self):
         """Колбэк после загрузки файла"""
         self.update_save_status()
+        self.database_screen_main.set_action_status('✓ Старая база загружена в локальную words.db', (0.3, 0.8, 0.3, 1))
         # Обновляем данные на экранах (используем главные экраны)
         self.words_screen_main._refresh()
         self.notes_screen_main._refresh()
-    
-    def _save_to_original(self, *args):
-        """Сохранить изменения в исходный файл"""
-        if not self.db.has_original_file():
-            self.database_screen_main.set_action_status('Сначала выберите файл', BTN_DEL)
-            Clock.schedule_once(lambda dt: self.update_save_status(), 2)
+
+    def export_to_storage(self, *args):
+        """Выгрузить копию локальной БД."""
+
+        # На Android всегда делаем новую share-копию и открываем меню Поделиться
+        if platform == 'android':
+            try:
+                from androidstorage4kivy import SharedStorage, ShareSheet
+
+                shared_storage = SharedStorage()
+                shared_file = shared_storage.copy_to_shared(
+                    self.db.local_path,
+                    collection='Documents',
+                    filepath='words.db'
+                )
+
+                if not shared_file:
+                    raise RuntimeError('copy_to_shared не создал файл для отправки')
+
+                self._android_share_sheet = ShareSheet()
+                self._android_share_sheet.share_file(shared_file)
+                self.database_screen_main.set_action_status(
+                    'Открылось меню Поделиться. Выберите Яндекс Диск.',
+                    ACCENT
+                )
+            except Exception as e:
+                self.database_screen_main.set_action_status(
+                    f'✗ Не удалось открыть меню Поделиться: {e}',
+                    BTN_DEL
+                )
             return
-        
-        self.database_screen_main.set_action_status('Сохранение...', ACCENT)
-        
-        if self.db.save_to_original():
-            self.database_screen_main.set_action_status('✓ Сохранено', (0.3, 0.8, 0.3, 1))
-            Clock.schedule_once(lambda dt: self.update_save_status(), 2)
+
+        # На ПК сохраняем в выбранное место через диалог
+        if self.db.has_original_file():
+            self.database_screen_main.set_action_status('Выгрузка...', ACCENT)
+            if self.db.save_to_original():
+                self.database_screen_main.set_action_status('✓ База выгружена', (0.3, 0.8, 0.3, 1))
+            else:
+                self.database_screen_main.set_action_status(
+                    f'✗ Не удалось выгрузить базу: {self.db.last_error or "неизвестная ошибка"}',
+                    BTN_DEL
+                )
+            return
+
+        from kivy.uix.filechooser import FileChooserListView
+        content = BoxLayout(orientation='vertical', spacing=dp(6), padding=dp(8))
+        fc = FileChooserListView(path=os.path.dirname(self.db.local_path))
+        name_input = TextInput(
+            text='words.db', multiline=False,
+            size_hint_y=None, height=dp(40),
+            background_color=(0.13, 0.16, 0.20, 1),
+            foreground_color=TEXT_MAIN,
+            cursor_color=ACCENT, padding=[dp(8), dp(10)]
+        )
+        btn_ok = Button(text='Выгрузить', size_hint_y=None, height=dp(40))
+        btn_cancel = Button(text='Отмена', size_hint_y=None, height=dp(40))
+        btn_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(5))
+        btn_row.add_widget(btn_ok)
+        btn_row.add_widget(btn_cancel)
+        content.add_widget(fc)
+        content.add_widget(name_input)
+        content.add_widget(btn_row)
+        popup = Popup(
+            title='Куда выгрузить базу',
+            content=content, size_hint=(0.92, 0.92)
+        )
+        def on_ok(*_):
+            filename = name_input.text.strip() or 'words.db'
+            target = os.path.join(fc.path, filename)
+            self._export_to_path(target)
+            popup.dismiss()
+        btn_ok.bind(on_release=on_ok)
+        btn_cancel.bind(on_release=lambda *a: popup.dismiss())
+        popup.open()
+
+    def _export_to_path(self, target_path):
+        result = self.db.save_to_path(target_path)
+        if result is True:
+            self.update_save_status()
+            self.database_screen_main.set_action_status('✓ База выгружена в выбранный файл', (0.3, 0.8, 0.3, 1))
+        elif result is None:
+            self.database_screen_main.set_action_status('Выберите другое имя файла или другую папку.', BTN_DEL)
         else:
-            self.database_screen_main.set_action_status('✗ Ошибка сохранения', BTN_DEL)
+            self.database_screen_main.set_action_status('✗ Не удалось выгрузить копию', BTN_DEL)
     
     def update_save_status(self, *args):
         """Обновить статус сохранения"""
         self.database_screen_main.update_file_info()
-        if not self.database_screen_main.lbl_action_status.text.startswith('✗'):
-            self.database_screen_main.set_action_status('', TEXT_DIM)
     
     def _switch_tab(self, screen_name):
         """Переключение между табами"""

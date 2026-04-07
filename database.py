@@ -6,15 +6,19 @@ import sqlite3
 import os
 import shutil
 from kivy.utils import platform
+from jnius import autoclass
 
 
 class DB:
     # Имя локальной копии БД
-    LOCAL_DB_NAME = 'words_local.db'
+    LOCAL_DB_NAME = 'words.db'
     
     def __init__(self):
-        self.original_path = None  # путь к исходному файлу (на Яндекс Диске)
         self.local_path = self._get_local_path()
+        self.original_path = None
+        self.original_kind = None
+        self.original_name = None
+        self.last_error = ''
         self.path = self.local_path  # текущий рабочий путь
         self._init()
     
@@ -30,24 +34,82 @@ class DB:
         # Для ПК или если не удалось получить storage path
         here = os.path.dirname(os.path.abspath(__file__))
         return os.path.join(here, self.LOCAL_DB_NAME)
-    
+
+    def _copy_android_uri_to_local(self, uri):
+
+        Uri = autoclass('android.net.Uri')
+        PythonActivity = autoclass('org.kivy.android.PythonActivity')
+
+        resolver = PythonActivity.mActivity.getContentResolver()
+        input_stream = resolver.openInputStream(Uri.parse(uri))
+        if input_stream is None:
+            raise RuntimeError('openInputStream вернул None')
+
+        try:
+            with open(self.local_path, 'wb') as dst:
+                buf = bytearray(8192)
+                while True:
+                    n = input_stream.read(buf, 0, len(buf))
+                    if n == -1:
+                        break
+                    dst.write(bytes(buf[:n]))
+        finally:
+            input_stream.close()
+
+    def _copy_local_to_android_uri(self, uri):
+
+        Uri = autoclass('android.net.Uri')
+        PythonActivity = autoclass('org.kivy.android.PythonActivity')
+
+        resolver = PythonActivity.mActivity.getContentResolver()
+        output_stream = resolver.openOutputStream(Uri.parse(uri), 'wt')
+        if output_stream is None:
+            raise RuntimeError('openOutputStream вернул None')
+
+        try:
+            with open(self.local_path, 'rb') as src:
+                while True:
+                    chunk = src.read(8192)
+                    if not chunk:
+                        break
+                    output_stream.write(chunk, 0, len(chunk))
+            output_stream.flush()
+        finally:
+            output_stream.close()
+
     def load_from_uri(self, uri):
         """
         Загрузить базу данных из URI (выбранного файла)
         Возвращает True если успешно, False если ошибка
         """
+        self.last_error = ''
         try:
-            if platform == 'android':
-                # На Android используем ContentResolver для копирования
-                from android.storage import open_content_uri
-                
-                # Открываем URI и читаем содержимое
-                with open_content_uri(uri, 'r') as src_file:
-                    # Копируем в локальный файл
-                    with open(self.local_path, 'wb') as dst_file:
-                        dst_file.write(src_file.read())
-                
+            if isinstance(uri, str) and os.path.exists(uri):
+                if os.path.abspath(uri) == os.path.abspath(self.local_path):
+                    self.original_path = self.local_path
+                    self.original_kind = 'file'
+                    self.original_name = os.path.basename(self.local_path)
+                    self.path = self.local_path
+                    self._init()
+                    return True
+
+                shutil.copy2(uri, self.local_path)
                 self.original_path = uri
+                self.original_kind = 'file'
+                self.original_name = os.path.basename(uri)
+                self.path = self.local_path
+                self._init()
+                return True
+
+            if platform == 'android':
+                self._copy_android_uri_to_local(uri)
+                self.original_path = uri
+                self.original_kind = 'document'
+                try:
+                    from android.storage import get_display_name
+                    self.original_name = get_display_name(uri)
+                except Exception:
+                    self.original_name = self.LOCAL_DB_NAME
                 self.path = self.local_path
                 
                 # Переинициализируем соединение с новой БД
@@ -59,68 +121,92 @@ class DB:
                 # uri на ПК может быть просто путем к файлу
                 if uri.startswith('file://'):
                     uri = uri[7:]
+                if os.path.abspath(uri) == os.path.abspath(self.local_path):
+                    self.original_path = self.local_path
+                    self.original_kind = 'file'
+                    self.original_name = os.path.basename(self.local_path)
+                    self.path = self.local_path
+                    self._init()
+                    return True
                 
                 shutil.copy2(uri, self.local_path)
                 self.original_path = uri
+                self.original_kind = 'file'
+                self.original_name = os.path.basename(uri)
                 self.path = self.local_path
                 self._init()
                 return True
                 
         except Exception as e:
+            self.last_error = str(e)
             print(f"Ошибка загрузки файла: {e}")
             return False
-    
+
+    def reset_local_database(self):
+        """Пересоздать локальную базу с нуля и отвязать внешний файл."""
+        try:
+            if os.path.exists(self.local_path):
+                os.remove(self.local_path)
+        except Exception as e:
+            print(f"Ошибка удаления локальной БД: {e}")
+            return False
+
+        self.original_path = None
+        self.original_kind = None
+        self.original_name = None
+        self.path = self.local_path
+        self._init()
+        return True
+
+    def has_original_file(self):
+        return self.original_path is not None
+
+    def get_original_filename(self):
+        if self.original_name:
+            return self.original_name
+        if not self.original_path:
+            return None
+        if platform == 'android':
+            try:
+                from android.storage import get_display_name
+                return get_display_name(self.original_path)
+            except Exception:
+                return 'подключенный файл'
+        return os.path.basename(self.original_path)
+
     def save_to_original(self):
-        """
-        Сохранить текущую БД обратно в исходный файл
-        Возвращает True если успешно, False если ошибка
-        """
+        """Сохранить локальную БД обратно в подключенный файл."""
         if not self.original_path:
             return False
-        
+
         try:
-            # Закрываем все соединения перед копированием
-            # (SQLite не любит копирование во время записи)
-            
             if platform == 'android':
-                from android.storage import open_content_uri
-                
-                # Читаем локальную БД
-                with open(self.local_path, 'rb') as src_file:
-                    data = src_file.read()
-                
-                # Записываем обратно через ContentResolver
-                with open_content_uri(self.original_path, 'w') as dst_file:
-                    dst_file.write(data)
-                    
+                self._copy_local_to_android_uri(self.original_path)
             else:
-                # На ПК просто копируем
-                shutil.copy2(self.local_path, self.original_path)
-            
+                if os.path.abspath(self.original_path) != os.path.abspath(self.local_path):
+                    shutil.copy2(self.local_path, self.original_path)
             return True
-            
         except Exception as e:
             print(f"Ошибка сохранения файла: {e}")
+            self.last_error = str(e)
             return False
-    
-    def has_original_file(self):
-        """Проверить, выбран ли исходный файл"""
-        return self.original_path is not None
-    
-    def get_original_filename(self):
-        """Получить имя исходного файла"""
-        if self.original_path:
-            if platform == 'android':
-                # На Android URI может быть длинным, пытаемся получить имя
-                try:
-                    from android.storage import get_display_name
-                    return get_display_name(self.original_path)
-                except:
-                    return "файл из внешнего хранилища"
-            else:
-                return os.path.basename(self.original_path)
-        return None
-    
+
+    def save_to_path(self, target_path):
+        """Выгрузить копию локальной БД в указанный путь."""
+        if not target_path:
+            return False
+        try:
+            if os.path.abspath(target_path) == os.path.abspath(self.local_path):
+                return None
+            shutil.copy2(self.local_path, target_path)
+            self.original_path = target_path
+            self.original_kind = 'file'
+            self.original_name = os.path.basename(target_path)
+            return True
+        except Exception as e:
+            print(f"Ошибка сохранения копии БД: {e}")
+            return False
+
     def _connect(self):
         """Открыть соединение с базой."""
         return sqlite3.connect(self.path)
