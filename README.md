@@ -187,6 +187,49 @@ adb install -r bin/*-release.apk
 - выгрузка в Яндекс Диск сейчас идет через Android share sheet
 - при такой схеме Android может создавать временные копии в `Documents/English Words`
 
+## Импорт с ПК из txt
+
+Чтобы не набивать стартовую базу на телефоне вручную, можно подготовить txt-файлы на ПК и импортировать их в `words.db`.
+
+Файлы:
+- `data/words.txt`
+- `data/notes.txt`
+- `data/import_txt_to_db.py`
+
+Формат `data/words.txt`:
+
+```txt
+hello | привет
+take off | взлетать
+mistake | ошибка
+```
+
+Формат `data/notes.txt`:
+
+```txt
+Past Simple
+Used for finished actions in the past.
+Example: I worked yesterday.
+---
+Articles
+a/an - for something non-specific
+the - for something specific
+```
+
+Импорт:
+
+```bash
+python3 data/import_txt_to_db.py
+```
+
+Если нужно сначала очистить таблицы `words` и `notes`, а потом загрузить все заново:
+
+```bash
+python3 data/import_txt_to_db.py --replace
+```
+
+По умолчанию скрипт пишет в локальный файл проекта `words.db`.
+
 ---
 
 ## Поиск

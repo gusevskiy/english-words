@@ -1,0 +1,272 @@
+# Формат:
+# слово | перевод
+
+hello | привет
+take off | взлетать
+mistake | ошибка
+I want to ... | я хочу ...
+I don't want to ... | я не хочу ...
+I want to eat | я хочу есть
+I don't want to go | я не хочу идти
+I need to ... | мне нужно ...
+I have to ... | мне надо (обязан)
+I need to sleep | мне нужно спать
+I have to work | мне надо работать
+I can ... | я могу ...
+I can't ... | я не могу ...
+I can help | я могу помочь
+I can't come | я не могу прийти
+I am ...-ing | я сейчас делаю
+I am eating | я ем
+I am working | я работаю
+I will ... | я буду ...
+I will call you | я позвоню
+I did ... | я сделал
+I did it | я сделал это
+Where is ... | где ...
+What is ... | что это
+Why ... | почему
+Where is my phone | где мой телефон
+What is this | что это
+Why are you here | почему ты здесь
+Give me ... | дай мне ...
+Bring me ... | принеси мне ...
+Do it | сделай это
+Let's ... | давай ...
+Let's go | давай пойдем
+Let's eat | давай есть
+I like ... | мне нравится ...
+I don't like ... | мне не нравится ...
+I have ... | у меня есть ...
+I have time | у меня есть время
+I need ... | мне нужно ...
+I need water | мне нужна вода
+I am going to ... | я собираюсь ...
+I am going to sleep | я собираюсь спать
+Иди сюда | come here
+Садись | sit down
+Вставай | get up
+Пойдем есть | let's eat
+Ты дома? | are you home?
+Я дома | I'm home
+Закрой дверь | close the door
+Открой окно | open the window
+Включи свет | turn on the light
+Выключи свет | turn off the light
+Иди кушать | come eat
+Ты поел? | did you eat?
+Я готовлю | I'm cooking
+Я убираюсь | I'm cleaning
+Помоги мне | help me
+Подожди | wait
+Сейчас | just a moment
+Где ты? | where are you?
+Я здесь | I'm here
+Что ты делаешь? | what are you doing?
+Ничего | nothing
+Пойдем спать | let's go to bed
+Я устал | I'm tired
+Убери это | put it away
+Не трогай | don't touch
+Сделай это | do it
+Готово | it's ready
+Сколько времени? | what time is it?
+Поторопись | hurry up
+Тихо | be quiet
+Просыпайся | wake up
+Пора вставать | it's time to get up
+Одевайся | get dressed
+Чисти зубы | brush your teeth
+Иди умываться | go wash your face
+Давай быстрее | come on, hurry up
+Будь осторожен | be careful
+Не бегай | don't run
+Не кричи | don't shout
+Хочешь есть? | are you hungry?
+Хочешь пить? | are you thirsty?
+Тебе нравится? | do you like it?
+Молодец | good job
+Спокойной ночи | good night
+Сладких снов | sweet dreams
+дом | house
+квартира | apartment
+комната | room
+кухня | kitchen
+ванная | bathroom
+туалет | toilet
+стол | table
+стул | chair
+диван | sofa
+кровать | bed
+дверь | door
+окно | window
+свет | light
+еда | food
+вода | water
+чай | tea
+кофе | coffee
+семья | family
+мама | mom
+папа | dad
+сын | son
+дочь | daughter
+брат | brother
+сестра | sister
+еда | food
+хлеб | bread
+кофе | coffee
+тарелка | plate
+чашка | cup
+ложка | spoon
+вилка | fork
+нож | knife
+комната | room
+пол | floor
+стена | wall
+потолок | ceiling
+дверь | door
+окно | window
+кровать | bed
+одеяло | blanket
+подушка,| pillow
+Ты готовишь? | are you cooking?
+Да, готовлю ужин | yes, I'm making dinner
+Тебе помочь? | do you need help?
+Да, нарежь овощи | yes, cut the vegetables
+Что ты делаешь?,| what are you doing?
+Смотрю фильм | I'm watching a movie
+Пойдем спать скоро,| let's go to bed soon
+Хорошо, через 10 минут | ok, in 10 minutes
+Ты проснулся? | are you awake?
+Да, но я устал | yes, but I'm tired
+Выпей кофе | have some coffee
+Хорошая идея | good idea
+Ты сделал домашку? | did you do your homework?
+Почти | almost
+Заканчивай и иди есть | finish and come eat
+Хорошо | ok
+большой | big
+маленький | small
+горячий | hot
+холодный | cold
+чистый | clean
+грязный | dirty
+новый | new
+старый | old
+быстрый | fast
+медленный | slow
+хороший | good
+плохой | bad
+лёгкий | easy
+сложный | difficult
+большой | big
+маленький | small
+горячий | hot
+холодный | cold
+чистый | clean
+грязный | dirty
+новый | new
+старый | old
+быстрый | fast
+медленный | slow
+хороший | good
+плохой | bad
+лёгкий | easy
+сложный | difficult
+здесь | here
+там | there
+сейчас | now
+потом | later
+всегда | always
+иногда | sometimes
+никогда | never
+да | yes
+нет | no
+можно | can
+нужно | need
+хочу | want
+быть | be
+иметь | have
+делать | do
+говорить | say
+идти | go
+приходить | come
+смотреть | watch
+видеть | see
+есть | eat
+пить | drink
+брать | take
+давать | give
+знать | know
+думать | think
+хотеть | want
+нужно | need
+мочь | can
+работать | work
+играть | play
+жить | live
+открывать | open
+закрывать | close
+мыть | wash
+готовить | cook
+убирать | clean
+спать | sleep
+садиться | sit
+стоять | stand
+лежать | lie
+включать | turn on
+выключать | turn off
+ждать | wait
+помогать | help
+искать | look for
+находить | find
+делать | make
+получать | get
+брать (с собой) | take
+идти/ехать | go
+приходить | come
+be | (быть)
+I am home | я дома
+I am tired | я устал
+have | (иметь)
+I have time | у меня есть время
+I have a car | у меня есть машина
+go | (идти/ехать)
+I go home | я иду домой
+I go to work | я иду на работу
+I need to go | мне нужно идти
+come | (приходить)
+Come here | иди сюда
+I come home | я прихожу домой
+get | (получать / брать / становиться)
+I get up | я встаю
+I get home | я добираюсь домой
+I get tired | я устаю
+make | (делать/создавать)
+I make food | я готовлю еду
+I make coffee | я делаю кофе
+take | (брать)
+Take it | возьми это
+I take my phone | я беру телефон
+do | (делать)
+I do it | я делаю это
+Do it now | сделай это сейчас
+want | (хотеть)
+I want to eat | я хочу есть
+I want to sleep | я хочу спать
+need | (нужно)
+I need help | мне нужна помощь
+I need to go | мне нужно идти
+can | (могу)
+I can help | я могу помочь
+I can't go | я не могу идти
+I eat | я ем
+I drink water | я пью воду
+I work | я работаю
+I work at home | я работаю дома
+I clean the room | я убираю комнату
+I wash dishes | я мою посуду
+I look for my keys | я ищу ключи
+I find it | я нашел это
+
+

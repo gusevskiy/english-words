@@ -362,8 +362,6 @@ class WordsScreen(Screen):
         else:
             row.set_selected(True)
             self.selected_row = row
-            self.inp_word.text = row.lbl_word.text
-            self.inp_tr.text = row.lbl_tr.text
     
     def _add_word(self, *a):
         w = self.inp_word.text.strip()
