@@ -11,6 +11,7 @@ from kivy.utils import platform
 class DB:
     # Имя локальной копии БД
     LOCAL_DB_NAME = 'words.db'
+    LIST_LIMIT = 200
     
     def __init__(self):
         self.local_path = self._get_local_path()
@@ -245,6 +246,17 @@ class DB:
                     created_at TEXT DEFAULT (datetime('now', 'localtime'))
                 )
             ''')
+
+        # Индексы для ускорения поиска и сортировки
+        con.execute(
+            'CREATE INDEX IF NOT EXISTS idx_words_word ON words(word)'
+        )
+        con.execute(
+            'CREATE INDEX IF NOT EXISTS idx_words_translate ON words(translate)'
+        )
+        con.execute(
+            'CREATE INDEX IF NOT EXISTS idx_notes_title ON notes(title)'
+        )
         
         con.commit()
         con.close()
@@ -281,18 +293,21 @@ class DB:
         cur = con.cursor()
         
         if text == '':
-            cur.execute('SELECT id, word, translate FROM words ORDER BY word')
+            cur.execute(
+                'SELECT id, word, translate FROM words ORDER BY word LIMIT ?',
+                (self.LIST_LIMIT,)
+            )
         elif self._is_cyrillic(text):
             cur.execute(
                 'SELECT id, word, translate FROM words'
-                ' WHERE translate LIKE ? ORDER BY translate',
-                ('%' + text + '%',)
+                ' WHERE translate LIKE ? ORDER BY translate LIMIT ?',
+                ('%' + text + '%', self.LIST_LIMIT)
             )
         else:
             cur.execute(
                 'SELECT id, word, translate FROM words'
-                ' WHERE word LIKE ? ORDER BY word',
-                ('%' + text + '%',)
+                ' WHERE word LIKE ? ORDER BY word LIMIT ?',
+                ('%' + text + '%', self.LIST_LIMIT)
             )
         
         rows = [dict(r) for r in cur.fetchall()]
@@ -338,7 +353,8 @@ class DB:
         con.row_factory = sqlite3.Row
         cur = con.cursor()
         cur.execute(
-            'SELECT id, title, body, created_at FROM notes ORDER BY title'
+            'SELECT id, title, body, created_at FROM notes ORDER BY title LIMIT ?',
+            (self.LIST_LIMIT,)
         )
         rows = [dict(r) for r in cur.fetchall()]
         con.close()
@@ -352,13 +368,14 @@ class DB:
         cur = con.cursor()
         if text == '':
             cur.execute(
-                'SELECT id, title, body, created_at FROM notes ORDER BY title'
+                'SELECT id, title, body, created_at FROM notes ORDER BY title LIMIT ?',
+                (self.LIST_LIMIT,)
             )
         else:
             cur.execute(
                 'SELECT id, title, body, created_at FROM notes'
-                ' WHERE title LIKE ? ORDER BY title',
-                ('%' + text + '%',)
+                ' WHERE title LIKE ? ORDER BY title LIMIT ?',
+                ('%' + text + '%', self.LIST_LIMIT)
             )
         rows = [dict(r) for r in cur.fetchall()]
         con.close()

@@ -352,7 +352,12 @@ class WordsScreen(Screen):
         for i, r in enumerate(rows):
             self.list_layout.add_widget(Row(r, i, on_select=self._select_row))
         n = len(rows)
-        self.lbl_status.text = f'{n} записей' if n else 'ничего не найдено'
+        if n == 0:
+            self.lbl_status.text = 'ничего не найдено'
+        elif n >= self.db.LIST_LIMIT:
+            self.lbl_status.text = f'показаны первые {n} записей'
+        else:
+            self.lbl_status.text = f'{n} записей'
     
     def _select_row(self, row):
         if self.selected_row:
@@ -502,7 +507,12 @@ class NotesScreen(Screen):
             btn.bind(on_release=self._open_note)
             self.list_layout.add_widget(btn)
         n = len(notes)
-        self.lbl_status.text = f'{n} заметок' if n else 'заметок нет'
+        if n == 0:
+            self.lbl_status.text = 'заметок нет'
+        elif n >= self.db.LIST_LIMIT:
+            self.lbl_status.text = f'показаны первые {n} заметок'
+        else:
+            self.lbl_status.text = f'{n} заметок'
     
     def _open_note(self, btn):
         note = btn._note
