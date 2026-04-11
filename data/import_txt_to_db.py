@@ -37,24 +37,47 @@ DEFAULT_NOTES = Path(__file__).resolve().parent / "notes.txt"
 def ensure_schema(db_path: Path) -> None:
     con = sqlite3.connect(db_path)
     try:
-        con.execute(
-            """
+        # Создать таблицы если нет
+        con.execute("""
             CREATE TABLE IF NOT EXISTS words (
                 id        INTEGER PRIMARY KEY AUTOINCREMENT,
                 word      TEXT NOT NULL,
                 translate TEXT NOT NULL
             )
-            """
-        )
-        con.execute(
-            """
+        """)
+        con.execute("""
             CREATE TABLE IF NOT EXISTS notes (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
                 title      TEXT NOT NULL,
                 body       TEXT NOT NULL DEFAULT '',
                 created_at TEXT DEFAULT (datetime('now', 'localtime'))
             )
-            """
+        """)
+
+        # Удалить дубли в words — оставить запись с минимальным id
+        con.execute("""
+            DELETE FROM words
+            WHERE id NOT IN (
+                SELECT MIN(id) FROM words GROUP BY word, translate
+            )
+        """)
+
+        # Удалить дубли в notes — оставить запись с минимальным id
+        con.execute("""
+            DELETE FROM notes
+            WHERE id NOT IN (
+                SELECT MIN(id) FROM notes GROUP BY title
+            )
+        """)
+
+        con.commit()
+
+        # Теперь можно безопасно создать уникальные индексы
+        con.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_words_unique ON words(word, translate)"
+        )
+        con.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_notes_title ON notes(title)"
         )
         con.commit()
     finally:
@@ -92,7 +115,12 @@ def parse_notes(path: Path) -> list[tuple[str, str]]:
     if not path.exists():
         return rows
 
-    chunks = path.read_text(encoding="utf-8").split("\n---\n")
+    text = path.read_text(encoding="utf-8")
+
+    # Поддерживаем разделитель --- в любом окружении (с пробелами, без пустых строк)
+    import re
+    chunks = re.split(r'\n\s*---\s*\n', text)
+
     for index, chunk in enumerate(chunks, start=1):
         lines = [line.rstrip() for line in chunk.splitlines()]
         lines = [line for line in lines if line.strip()]
@@ -105,6 +133,7 @@ def parse_notes(path: Path) -> list[tuple[str, str]]:
             raise ValueError(f"{path.name}: блок {index} — пустой заголовок")
 
         rows.append((title, body))
+
     return rows
 
 
@@ -116,15 +145,21 @@ def import_words(db_path: Path, words: list[tuple[str, str]], replace: bool) -> 
     try:
         if replace:
             con.execute("DELETE FROM words")
-        con.executemany(
-            "INSERT INTO words (word, translate) VALUES (?, ?)",
-            words,
-        )
+            con.executemany(
+                "INSERT INTO words (word, translate) VALUES (?, ?)",
+                words,
+            )
+        else:
+            # INSERT OR IGNORE — пропускает если такая пара уже есть
+            con.executemany(
+                "INSERT OR IGNORE INTO words (word, translate) VALUES (?, ?)",
+                words,
+            )
         con.commit()
-        return len(words)
+        # Посчитать сколько реально добавилось
+        return con.execute("SELECT changes()").fetchone()[0]
     finally:
         con.close()
-
 
 def import_notes(db_path: Path, notes: list[tuple[str, str]], replace: bool) -> int:
     if not notes:
@@ -134,12 +169,27 @@ def import_notes(db_path: Path, notes: list[tuple[str, str]], replace: bool) -> 
     try:
         if replace:
             con.execute("DELETE FROM notes")
-        con.executemany(
-            "INSERT INTO notes (title, body) VALUES (?, ?)",
-            notes,
-        )
+            con.executemany(
+                "INSERT INTO notes (title, body) VALUES (?, ?)",
+                notes,
+            )
+        else:
+            for title, body in notes:
+                # Проверяем по title — если есть, обновляем body
+                # если нет — добавляем
+                existing = con.execute(
+                    "SELECT id FROM notes WHERE title = ?",
+                    (title,)
+                ).fetchone()
+                if existing:
+                    # Уже есть — пропускаем
+                    continue
+                con.execute(
+                    "INSERT INTO notes (title, body) VALUES (?, ?)",
+                    (title, body)
+                )
         con.commit()
-        return len(notes)
+        return con.execute("SELECT changes()").fetchone()[0]
     finally:
         con.close()
 
@@ -166,12 +216,22 @@ def main() -> int:
     words = parse_words(args.words)
     notes = parse_notes(args.notes)
 
+    # Отладка — посмотреть что реально парсится
+    print("=== NOTES ===")
+    for i, (title, body) in enumerate(notes):
+        print(f"[{i}] title={repr(title)}")
+        print(f"[{i}] body={repr(body)}")
+        print()
+
     imported_words = import_words(args.db, words, replace=args.replace)
     imported_notes = import_notes(args.db, notes, replace=args.replace)
 
+    skipped_words = len(words) - imported_words
+    skipped_notes = len(notes) - imported_notes
+
     print(f"DB: {args.db}")
-    print(f"Words imported: {imported_words}")
-    print(f"Notes imported: {imported_notes}")
+    print(f"Words:  найдено {len(words)}, добавлено {imported_words}, пропущено дублей {skipped_words}")
+    print(f"Notes:  найдено {len(notes)}, добавлено {imported_notes}, пропущено дублей {skipped_notes}")
     return 0
 
 

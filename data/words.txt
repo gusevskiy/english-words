@@ -270,3 +270,24 @@ I look for my keys | я ищу ключи
 I find it | я нашел это
 
 
+get up | вставай
+wake up | просыпайся
+sit down | садись
+sit here | сиди здесь
+stand up | встань
+stand here | стой здесь
+go | иди
+come | иди сюда (ко мне)
+let's go | пойдём
+go to bed | иди спать
+sleep | спи
+look | смотри
+listen | слушай
+take it | возьми это
+give me | дай мне
+open | открой
+close | закрой
+turn on | включи
+turn off | выключи
+wait | подожди
+come here | иди сюда
