@@ -9,11 +9,14 @@ from kivy.utils import platform
 
 
 class DB:
+    """Обертка над SQLite и сценариями импорта/экспорта файла БД."""
+
     # Имя локальной копии БД
     LOCAL_DB_NAME = 'words.db'
     LIST_LIMIT = 200
     
     def __init__(self):
+        """Подготовить путь к локальной БД и создать схему при первом запуске."""
         self.local_path = self._get_local_path()
         self.original_path = None
         self.original_kind = None
@@ -36,6 +39,7 @@ class DB:
         return os.path.join(here, self.LOCAL_DB_NAME)
 
     def _copy_android_uri_to_local(self, uri):
+        """Скопировать выбранный Android document URI во внутреннюю words.db."""
         from jnius import autoclass
 
         Uri = autoclass('android.net.Uri')
@@ -58,6 +62,7 @@ class DB:
             input_stream.close()
 
     def _copy_local_to_android_uri(self, uri):
+        """Записать текущую локальную БД обратно в Android document URI."""
         from jnius import autoclass
 
         Uri = autoclass('android.net.Uri')
@@ -81,8 +86,8 @@ class DB:
 
     def load_from_uri(self, uri):
         """
-        Загрузить базу данных из URI (выбранного файла)
-        Возвращает True если успешно, False если ошибка
+        Импортировать выбранный файл БД во внутреннюю локальную words.db.
+        Возвращает True при успехе и False, если импорт не удался.
         """
         self.last_error = ''
         try:
@@ -161,9 +166,11 @@ class DB:
         return True
 
     def has_original_file(self):
+        """Есть ли у приложения ссылка на последний внешний файл/URI."""
         return self.original_path is not None
 
     def get_original_filename(self):
+        """Получить человекочитаемое имя последнего внешнего файла."""
         if self.original_name:
             return self.original_name
         if not self.original_path:
@@ -194,7 +201,7 @@ class DB:
             return False
 
     def save_to_path(self, target_path):
-        """Выгрузить копию локальной БД в указанный путь."""
+        """Сохранить копию локальной БД в новый путь и запомнить его как внешний файл."""
         if not target_path:
             return False
         try:
@@ -210,12 +217,13 @@ class DB:
             return False
 
     def _connect(self):
-        """Открыть соединение с базой."""
+        """Открыть новое SQLite-соединение с текущей рабочей базой."""
         return sqlite3.connect(self.path)
     
     def _init(self):
         """
-        Создать таблицы при первом запуске или если БД новая.
+        Инициализировать схему БД.
+        Создает таблицы words/notes и индексы, если база новая.
         """
         con = self._connect()
         
@@ -264,7 +272,7 @@ class DB:
     # ... остальные методы (add, delete, search, note_add и т.д.) остаются без изменений ...
     
     def add(self, word, translate):
-        """Добавить пару слово-перевод."""
+        """Добавить пару слово-перевод в таблицу words."""
         word = word.strip()
         translate = translate.strip()
         if not word or not translate:
@@ -286,7 +294,7 @@ class DB:
         con.close()
     
     def search(self, text):
-        """Поиск слов."""
+        """Искать слова по word или translate в зависимости от типа запроса."""
         text = text.strip()
         con = self._connect()
         con.row_factory = sqlite3.Row
@@ -315,7 +323,7 @@ class DB:
         return rows
     
     def note_add(self, title, body=''):
-        """Добавить заметку."""
+        """Создать новую заметку и вернуть ее id."""
         title = title.strip()
         if not title:
             return None
@@ -348,7 +356,7 @@ class DB:
         con.close()
     
     def notes_all(self):
-        """Вернуть все заметки."""
+        """Вернуть первые заметки в алфавитном порядке."""
         con = self._connect()
         con.row_factory = sqlite3.Row
         cur = con.cursor()
@@ -361,7 +369,7 @@ class DB:
         return rows
     
     def notes_search(self, text):
-        """Поиск заметок по заголовку."""
+        """Искать заметки по заголовку."""
         text = text.strip()
         con = self._connect()
         con.row_factory = sqlite3.Row
@@ -383,5 +391,5 @@ class DB:
     
     @staticmethod
     def _is_cyrillic(text):
-        """True если первый символ строки — кириллица."""
+        """True, если первый символ строки попадает в диапазон кириллицы Unicode."""
         return text and ord(text[0]) in range(0x0400, 0x04FF + 1)

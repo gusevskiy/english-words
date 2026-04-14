@@ -35,6 +35,7 @@ DEFAULT_NOTES = Path(__file__).resolve().parent / "notes.txt"
 
 
 def ensure_schema(db_path: Path) -> None:
+    """Создать таблицы и индексы, чтобы txt можно было импортировать в любую БД."""
     con = sqlite3.connect(db_path)
     try:
         # Создать таблицы если нет
@@ -85,6 +86,7 @@ def ensure_schema(db_path: Path) -> None:
 
 
 def parse_words(path: Path) -> list[tuple[str, str]]:
+    """Прочитать words.txt и превратить его в пары (word, translate)."""
     rows: list[tuple[str, str]] = []
     if not path.exists():
         return rows
@@ -111,6 +113,7 @@ def parse_words(path: Path) -> list[tuple[str, str]]:
 
 
 def parse_notes(path: Path) -> list[tuple[str, str]]:
+    """Прочитать notes.txt и собрать блоки заметок в пары (title, body)."""
     rows: list[tuple[str, str]] = []
     if not path.exists():
         return rows
@@ -138,6 +141,7 @@ def parse_notes(path: Path) -> list[tuple[str, str]]:
 
 
 def import_words(db_path: Path, words: list[tuple[str, str]], replace: bool) -> int:
+    """Импортировать слова в БД; в обычном режиме добавлять только новые."""
     if not words:
         return 0
 
@@ -162,6 +166,7 @@ def import_words(db_path: Path, words: list[tuple[str, str]], replace: bool) -> 
         con.close()
 
 def import_notes(db_path: Path, notes: list[tuple[str, str]], replace: bool) -> int:
+    """Импортировать заметки; в обычном режиме не дублировать заголовки."""
     if not notes:
         return 0
 
@@ -195,6 +200,7 @@ def import_notes(db_path: Path, notes: list[tuple[str, str]], replace: bool) -> 
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Описать аргументы командной строки для запуска скрипта импорта."""
     parser = argparse.ArgumentParser(description="Импорт words.txt и notes.txt в words.db")
     parser.add_argument("--db", type=Path, default=DEFAULT_DB, help="Путь к words.db")
     parser.add_argument("--words", type=Path, default=DEFAULT_WORDS, help="Путь к words.txt")
@@ -208,6 +214,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    """Точка входа: прочитать txt, подготовить схему и записать данные в words.db."""
     args = build_parser().parse_args()
 
     args.db.parent.mkdir(parents=True, exist_ok=True)

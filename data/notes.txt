@@ -5,3 +5,35 @@ Example: I worked yesterday.
 Articles
 a/an - for something non-specific
 the - for something specific
+---
+Всегда свистит He, She, It
+Всегда заканчиваются на -s
+если слово заканчивается на -s то добавляем -es
+i go - я иду
+He goes - он идет
+---
+Вопрос
+в начале предложения ставим do \ does
+Do You speak? - Ты разговариваешь?
+Does he work? - Он работает?
+Does she love? - Она любит?
+---
+Отрицание Dont`t
+I don`t love
+You don`t love
+We don`t love
+They don`t love
+He does`t love
+She does`t love
+---
+глаголы
+Между двумя подряд глаголами добавляется to
+I like to play - Я люблю играть
+I want to study - Я хочу учиться
+I need to sleep - Мне нужно поспать
+---
+Построение предложения
+1) местоимение
+2) глагол
+3) do \ does
+4) глагол to глагол

@@ -45,6 +45,7 @@ ANDROID_REQ_CREATE_DB = 4102
 
 
 def set_bg(widget, color):
+    """Нарисовать сплошной фон у любого Kivy-виджета."""
     with widget.canvas.before:
         from kivy.graphics import Color, Rectangle
         Color(*color)
@@ -57,7 +58,7 @@ def set_bg(widget, color):
 # POPUP ДЛЯ ВЫБОРА ФАЙЛА
 # =============================================================================
 class FilePickerPopup(Popup):
-    """Всплывающее окно для выбора файла базы данных"""
+    """Модальное окно для импорта внешнего .db во внутреннюю words.db."""
     
     def __init__(self, db, on_file_loaded, **kwargs):
         super().__init__(**kwargs)
@@ -70,6 +71,7 @@ class FilePickerPopup(Popup):
         self._build()
     
     def _build(self):
+        """Собрать содержимое попапа выбора файла."""
         root = BoxLayout(orientation='vertical', spacing=dp(10), padding=dp(15))
         set_bg(root, BG)
         
@@ -126,7 +128,7 @@ class FilePickerPopup(Popup):
         self.content = root
     
     def _pick_file(self, *args):
-        """Открыть системный диалог выбора файла"""
+        """Открыть системный выбор файла: Android picker или desktop file chooser."""
         if platform == 'android':
             try:
                 app = App.get_running_app()
@@ -165,7 +167,7 @@ class FilePickerPopup(Popup):
             popup.open()
     
     def _on_file_selected(self, uri):
-        """Обработчик выбора файла"""
+        """Импортировать выбранный файл в локальную БД и показать результат."""
         if uri:
             self.lbl_status.text = 'Загрузка файла...'
             self.lbl_status.color = ACCENT
@@ -182,6 +184,7 @@ class FilePickerPopup(Popup):
                 self.lbl_status.color = BTN_DEL
 
     def _on_android_picker_error(self, message):
+        """Показать ошибку открытия Android picker прямо в окне."""
         self.lbl_status.text = f'✗ {message}'
         self.lbl_status.color = BTN_DEL
     
@@ -196,6 +199,7 @@ class FilePickerPopup(Popup):
 # КЛАСС Row — одна строка в таблице результатов
 # =============================================================================
 class Row(BoxLayout):
+    """Одна строка списка слов: слово, перевод и состояние выделения."""
 
     def __init__(self, row_data, index, on_select, **kwargs):
         super().__init__(**kwargs)
@@ -234,10 +238,12 @@ class Row(BoxLayout):
         self.bind(on_touch_down=self._touch)
     
     def _touch(self, widget, touch):
+        """Передать клик по строке экрану со словами."""
         if self.collide_point(*touch.pos):
             self._on_select(self)
     
     def set_selected(self, val):
+        """Подсветить строку как выбранную или снять выделение."""
         self._selected = val
         if val:
             self._draw_bg(ROW_SEL)
@@ -249,6 +255,7 @@ class Row(BoxLayout):
             self.lbl_tr.color = TEXT_DIM
     
     def _draw_bg(self, color):
+        """Перерисовать фон строки под обычное/выделенное состояние."""
         self.canvas.before.clear()
         with self.canvas.before:
             from kivy.graphics import Color, Rectangle
@@ -262,6 +269,8 @@ class Row(BoxLayout):
 # КЛАСС WordsScreen — экран со словами
 # =============================================================================
 class WordsScreen(Screen):
+    """Экран добавления, поиска и удаления слов из таблицы words."""
+
     def __init__(self, db, **kwargs):
         super().__init__(**kwargs)
         self.db = db
@@ -270,6 +279,7 @@ class WordsScreen(Screen):
         self._build()
     
     def _build(self):
+        """Собрать интерфейс вкладки со словами."""
         root = BoxLayout(orientation='vertical', spacing=dp(4), padding=dp(4))
         set_bg(root, BG)
         
@@ -338,14 +348,17 @@ class WordsScreen(Screen):
         self.add_widget(root)
     
     def on_enter(self):
+        """При входе на вкладку показать актуальный список слов."""
         self._refresh()
     
     def _on_search_text(self, widget, text):
+        """Немного отложить поиск, чтобы не обновлять список на каждую букву мгновенно."""
         if self._search_evt:
             self._search_evt.cancel()
         self._search_evt = Clock.schedule_once(lambda dt: self._refresh(text), 0.25)
     
     def _refresh(self, query=''):
+        """Перечитать список слов из БД и перерисовать видимые строки."""
         self.selected_row = None
         rows = self.db.search(query)
         self.list_layout.clear_widgets()
@@ -360,6 +373,7 @@ class WordsScreen(Screen):
             self.lbl_status.text = f'{n} записей'
     
     def _select_row(self, row):
+        """Запомнить выбранную строку для удаления без подстановки в поля ввода."""
         if self.selected_row:
             self.selected_row.set_selected(False)
         if self.selected_row is row:
@@ -369,6 +383,7 @@ class WordsScreen(Screen):
             self.selected_row = row
     
     def _add_word(self, *a):
+        """Добавить новую пару слово-перевод из полей ввода."""
         w = self.inp_word.text.strip()
         t = self.inp_tr.text.strip()
         if not w or not t:
@@ -381,6 +396,7 @@ class WordsScreen(Screen):
         self._refresh(self.inp_search.text)
     
     def _delete_selected(self, *a):
+        """Удалить выбранную строку из таблицы words."""
         if not self.selected_row:
             self.lbl_status.text = '⚠  сначала выберите строку'
             return
@@ -395,6 +411,8 @@ class WordsScreen(Screen):
 # КЛАСС NotesScreen — экран с заметками
 # =============================================================================
 class NotesScreen(Screen):
+    """Экран заметок: создание, редактирование, поиск и удаление правил/примеров."""
+
     def __init__(self, db, **kwargs):
         super().__init__(**kwargs)
         self.db = db
@@ -403,6 +421,7 @@ class NotesScreen(Screen):
         self._build()
     
     def _build(self):
+        """Собрать редактор заметок и список сохраненных записей."""
         root = BoxLayout(orientation='vertical', spacing=dp(4), padding=dp(4))
         set_bg(root, BG)
         
@@ -487,14 +506,17 @@ class NotesScreen(Screen):
         self.add_widget(root)
     
     def on_enter(self):
+        """При входе на вкладку обновить список заметок."""
         self._refresh()
     
     def _on_search_text(self, widget, text):
+        """Запускать поиск по заголовкам с короткой задержкой."""
         if self._search_evt:
             self._search_evt.cancel()
         self._search_evt = Clock.schedule_once(lambda dt: self._refresh(text), 0.25)
     
     def _refresh(self, query=''):
+        """Перезагрузить список заметок из БД."""
         notes = self.db.notes_search(query)
         self.list_layout.clear_widgets()
         for i, note in enumerate(notes):
@@ -515,6 +537,7 @@ class NotesScreen(Screen):
             self.lbl_status.text = f'{n} заметок'
     
     def _open_note(self, btn):
+        """Открыть выбранную заметку в редакторе."""
         note = btn._note
         self.current_id = note['id']
         self.inp_title.text = note['title']
@@ -522,6 +545,7 @@ class NotesScreen(Screen):
         self.lbl_status.text = f'редактируется: {note["title"]}'
     
     def _new_note(self, *a):
+        """Очистить редактор и перейти в режим создания новой заметки."""
         self.current_id = None
         self.inp_title.text = ''
         self.inp_body.text = ''
@@ -529,6 +553,7 @@ class NotesScreen(Screen):
         self.lbl_status.text = 'новая заметка'
     
     def _save_note(self, *a):
+        """Создать новую заметку или сохранить изменения в текущей."""
         title = self.inp_title.text.strip()
         body = self.inp_body.text.strip()
         if not title:
@@ -543,6 +568,7 @@ class NotesScreen(Screen):
         self._refresh(self.inp_search.text)
     
     def _delete_note(self, *a):
+        """Удалить текущую открытую заметку."""
         if self.current_id is None:
             self.lbl_status.text = '⚠  выберите заметку из списка'
             return
@@ -558,6 +584,8 @@ class NotesScreen(Screen):
 # КЛАСС DatabaseScreen — экран управления файлом базы данных
 # =============================================================================
 class DatabaseScreen(Screen):
+    """Вкладка обслуживания БД: импорт старого файла и выгрузка наружу."""
+
     def __init__(self, db, on_pick_file, on_export, **kwargs):
         super().__init__(**kwargs)
         self.db = db
@@ -566,6 +594,7 @@ class DatabaseScreen(Screen):
         self._build()
 
     def _build(self):
+        """Собрать интерфейс вкладки 'База'."""
         root = BoxLayout(orientation='vertical', spacing=dp(8), padding=dp(10))
         set_bg(root, BG)
 
@@ -665,6 +694,7 @@ class DatabaseScreen(Screen):
         self.add_widget(root)
 
     def update_file_info(self):
+        """Показать путь локальной БД и имя последнего выбранного внешнего файла."""
         if self.db.has_original_file():
             original_name = self.db.get_original_filename()
             self.lbl_file_status.text = (
@@ -679,10 +709,12 @@ class DatabaseScreen(Screen):
         self.lbl_file_status.color = TEXT_MAIN
 
     def set_action_status(self, text, color):
+        """Показать результат последнего действия пользователя на вкладке."""
         self.lbl_action_status.text = text
         self.lbl_action_status.color = color
 
     def clear_action_status(self):
+        """Очистить нижнюю строку статуса."""
         self.lbl_action_status.text = ''
         self.lbl_action_status.color = TEXT_DIM
 
@@ -691,8 +723,10 @@ class DatabaseScreen(Screen):
 # КЛАСС DictApp — главное приложение
 # =============================================================================
 class DictApp(App):
+    """Главный класс приложения: собирает экраны и связывает их с базой."""
     
     def build(self):
+        """Создать БД, вкладки и корневой интерфейс приложения."""
         self.db = DB()
         self._android_result_handlers = {}
         
@@ -724,7 +758,7 @@ class DictApp(App):
         return self.sm
 
     def _on_export_uri_selected(self, uri):
-        """Колбэк после выбора места сохранения на Android."""
+        """Старый колбэк Android-сохранения по URI; оставлен для совместимости."""
         if not uri:
             self.database_screen_main.set_action_status(
                 '✗ Место не выбрано', BTN_DEL
@@ -745,6 +779,7 @@ class DictApp(App):
             )
 
     def _ensure_android_result_binding(self):
+        """Один раз подписаться на Android activity result для picker-диалогов."""
         if platform != 'android':
             return
         if getattr(self, '_android_result_bound', False):
@@ -755,6 +790,7 @@ class DictApp(App):
         self._android_result_bound = True
 
     def _on_android_activity_result(self, request_code, result_code, intent):
+        """Разобрать результат Android picker и передать URI в нужный обработчик."""
         handler = self._android_result_handlers.pop(request_code, None)
         if not handler:
             return
@@ -782,6 +818,7 @@ class DictApp(App):
         Clock.schedule_once(lambda dt: handler(uri), 0)
 
     def open_android_document_picker(self, on_uri, on_error=None):
+        """Открыть стандартный Android-диалог выбора файла."""
         try:
             self._ensure_android_result_binding()
             from jnius import autoclass
@@ -800,6 +837,7 @@ class DictApp(App):
                 on_error(f'Не удалось открыть выбор файла: {e}')
 
     def open_android_create_document(self, filename, on_uri, on_error=None):
+        """Открыть стандартный Android-диалог 'создать файл'."""
         try:
             self._ensure_android_result_binding()
             from jnius import autoclass
@@ -819,7 +857,7 @@ class DictApp(App):
                 on_error(f'Не удалось открыть окно сохранения: {e}')
     
     def _create_main_widget(self):
-        """Создать главный интерфейс с табами"""
+        """Собрать главный layout приложения и нижний таб-бар."""
         root = BoxLayout(orientation='vertical')
         set_bg(root, BG)
         
@@ -872,12 +910,12 @@ class DictApp(App):
         return root
     
     def show_file_picker(self):
-        """Показать окно выбора файла"""
+        """Открыть модальное окно выбора внешней базы."""
         popup = FilePickerPopup(self.db, self._on_file_loaded)
         popup.open()
     
     def _on_file_loaded(self):
-        """Колбэк после загрузки файла"""
+        """Обновить UI после успешного импорта старой БД."""
         self.update_save_status()
         self.database_screen_main.set_action_status('✓ Старая база загружена в локальную words.db', (0.3, 0.8, 0.3, 1))
         # Обновляем данные на экранах (используем главные экраны)
@@ -885,9 +923,10 @@ class DictApp(App):
         self.notes_screen_main._refresh()
 
     def export_to_storage(self, *args):
-        """Выгрузить копию локальной БД."""
+        """Выгрузить локальную БД: share sheet на Android или обычный файл на ПК."""
 
-        # На Android всегда делаем новую share-копию и открываем меню Поделиться
+        # На Android не пытаемся перезаписывать облачный файл напрямую.
+        # Вместо этого создаем share-копию и отдаем ее в системное меню "Поделиться".
         if platform == 'android':
             try:
                 from androidstorage4kivy import SharedStorage, ShareSheet
@@ -915,7 +954,7 @@ class DictApp(App):
                 )
             return
 
-        # На ПК сохраняем в выбранное место через диалог
+        # На ПК можно либо обновить уже связанный файл, либо выбрать новый путь.
         if self.db.has_original_file():
             self.database_screen_main.set_action_status('Выгрузка...', ACCENT)
             if self.db.save_to_original():
@@ -959,6 +998,7 @@ class DictApp(App):
         popup.open()
 
     def _export_to_path(self, target_path):
+        """Сохранить локальную БД в конкретный путь, выбранный пользователем на ПК."""
         result = self.db.save_to_path(target_path)
         if result is True:
             self.update_save_status()
@@ -969,11 +1009,11 @@ class DictApp(App):
             self.database_screen_main.set_action_status('✗ Не удалось выгрузить копию', BTN_DEL)
     
     def update_save_status(self, *args):
-        """Обновить статус сохранения"""
+        """Синхронизировать вкладку 'База' с текущим состоянием DB."""
         self.database_screen_main.update_file_info()
     
     def _switch_tab(self, screen_name):
-        """Переключение между табами"""
+        """Переключить активную вкладку и подсветить ее кнопку."""
         self.sm_tabs.current = screen_name
         for btn in (self.tab_words, self.tab_notes, self.tab_database):
             btn.background_color = TAB_BG
