@@ -5,7 +5,14 @@
 import sqlite3
 import os
 import shutil
-from kivy.utils import platform
+import sys
+
+try:
+    from kivy.utils import platform as kivy_platform
+except ImportError:
+    platform = 'android' if sys.platform == 'android' else sys.platform
+else:
+    platform = kivy_platform
 
 
 class DB:
@@ -302,19 +309,19 @@ class DB:
         
         if text == '':
             cur.execute(
-                'SELECT id, word, translate FROM words ORDER BY word LIMIT ?',
+                'SELECT id, word, translate FROM words ORDER BY LOWER(word), word LIMIT ?',
                 (self.LIST_LIMIT,)
             )
         elif self._is_cyrillic(text):
             cur.execute(
                 'SELECT id, word, translate FROM words'
-                ' WHERE translate LIKE ? ORDER BY translate LIMIT ?',
+                ' WHERE translate LIKE ? ORDER BY LOWER(translate), translate LIMIT ?',
                 ('%' + text + '%', self.LIST_LIMIT)
             )
         else:
             cur.execute(
                 'SELECT id, word, translate FROM words'
-                ' WHERE word LIKE ? ORDER BY word LIMIT ?',
+                ' WHERE word LIKE ? ORDER BY LOWER(word), word LIMIT ?',
                 ('%' + text + '%', self.LIST_LIMIT)
             )
         
@@ -361,7 +368,7 @@ class DB:
         con.row_factory = sqlite3.Row
         cur = con.cursor()
         cur.execute(
-            'SELECT id, title, body, created_at FROM notes ORDER BY title LIMIT ?',
+            'SELECT id, title, body, created_at FROM notes ORDER BY LOWER(title), title LIMIT ?',
             (self.LIST_LIMIT,)
         )
         rows = [dict(r) for r in cur.fetchall()]
@@ -376,13 +383,13 @@ class DB:
         cur = con.cursor()
         if text == '':
             cur.execute(
-                'SELECT id, title, body, created_at FROM notes ORDER BY title LIMIT ?',
+                'SELECT id, title, body, created_at FROM notes ORDER BY LOWER(title), title LIMIT ?',
                 (self.LIST_LIMIT,)
             )
         else:
             cur.execute(
                 'SELECT id, title, body, created_at FROM notes'
-                ' WHERE title LIKE ? ORDER BY title LIMIT ?',
+                ' WHERE title LIKE ? ORDER BY LOWER(title), title LIMIT ?',
                 ('%' + text + '%', self.LIST_LIMIT)
             )
         rows = [dict(r) for r in cur.fetchall()]
