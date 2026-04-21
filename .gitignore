@@ -16,3 +16,4 @@ wheels/
 *.toml
 *.python-version
 *.json
+.codex

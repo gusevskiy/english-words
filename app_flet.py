@@ -53,6 +53,7 @@ class EnglishWordsFletApp:
         self.db_file_info: ft.Text | None = None
         self.db_status: ft.Text | None = None
         self.file_picker = ft.FilePicker()
+        self.share = ft.Share()
         self.main_stack: ft.Stack | None = None
         self.current_tab_index = 0
         self.views: list[ft.Container] = []
@@ -310,7 +311,7 @@ class EnglishWordsFletApp:
                     on_click=self.pick_database,
                 ),
                 ft.FilledButton(
-                    "Выгрузить в файл",
+                    "Выгрузить / Поделиться",
                     icon=ft.Icons.SAVE_ALT,
                     on_click=self.export_database,
                 ),
@@ -579,17 +580,36 @@ class EnglishWordsFletApp:
         self.set_db_status("База загружена в локальную words.db", SUCCESS)
 
     async def export_database(self, e: ft.ControlEvent) -> None:
-        """Сохранить текущую локальную БД через Flet FilePicker."""
+        """На телефоне открыть системное 'Поделиться', на ПК сохранить через FilePicker."""
         db_bytes = Path(self.db.local_path).read_bytes()
         default_name = self.db.get_original_filename() or "words.db"
         is_mobile = bool(self.page.platform and self.page.platform.is_mobile())
+
+        if is_mobile:
+            result = await self.share.share_files(
+                [
+                    ft.ShareFile.from_bytes(
+                        db_bytes,
+                        mime_type="application/octet-stream",
+                        name=default_name,
+                    )
+                ],
+                title="Поделиться базой данных",
+                text="Выберите Яндекс Диск или другое приложение",
+                subject="words.db",
+            )
+            self.set_db_status(
+                f"Открыто меню 'Поделиться': {result.status}",
+                SUCCESS if str(result.status).lower() != "unavailable" else ERROR,
+            )
+            return
 
         target = await ft.FilePicker().save_file(
             dialog_title="Куда сохранить базу",
             file_name=default_name,
             file_type=ft.FilePickerFileType.CUSTOM,
             allowed_extensions=["db"],
-            src_bytes=db_bytes if is_mobile else None,
+            src_bytes=None,
         )
 
         if not target:
