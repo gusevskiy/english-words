@@ -1,181 +1,243 @@
-# English Words — словарь на Python + Kivy для Android
+# English Words
 
-Простое приложение для хранения слов и фраз с переводом.
-Перевоплощение [старого проекта](https://github.com/gusevskiy/WTB) написаного несколько лет назад.  
+Приложение-словарь на Python + Flet для Android.
 
-Перенос на андроид делал полностью с claude.    
+Идея простая: сохранять слова, фразы и заметки с переводом именно в том виде, который понятен мне. Не выбирать из чужих вариантов перевода, а хранить свой рабочий вариант.
 
-### Я преследовал идею записи и ее перевода в понятную мне. Да есть похожий функционал в любых переводчиках, но они переводят на разных уровнях плюс часто по разному и нельзя сохранить в избранное именно свой вариант если предложенный перевод не нравится. Я же хотел сохранять именно как мне надо чтоб быть уверенным в том что я скажу, да пусть это будет членораздельное предложение, но максимально понятное.
-
-Три вкладки:
-- **Слова** — пары слово/перевод
-- **Заметки** — правила, грамматика, что угодно
-- **База** — импорт старой БД и выгрузка текущей базы
+В приложении три вкладки:
+- **Слова** - пары слово/перевод
+- **Заметки** - правила, грамматика, любые записи
+- **База** - импорт и выгрузка SQLite-базы
 
 <img src="app.png">
 
 ## Структура проекта
 
-```
+```text
 english-words/
-├── main.py          — интерфейс, точка входа
-├── database.py      — работа с SQLite
-├── buildozer.spec   — конфиг сборки APK
-├── icon.png         — иконка приложения (512×512, добавить самому)
-└── words.db         — локальная база данных приложения
+├── main.py                    # Flet-интерфейс, точка входа приложения
+├── database.py                # работа с SQLite
+├── pyproject.toml             # настройки Flet-сборки
+├── icon_android.png           # исходная иконка 512x512
+├── data/
+│   ├── words.txt
+│   ├── notes.txt
+│   └── import_txt_to_db.py
+└── words.db                   # локальная база для разработки
 ```
 
----
+Главные настройки сборки находятся в `pyproject.toml`:
 
-## Запуск на ПК (для разработки)
+```toml
+[tool.flet]
+product = "English Words"
+artifact = "english-words"
+bundle_id = "org.englishwords.englishwords"
+build_number = 2
+
+[tool.flet.android]
+adaptive_icon_background = "#10151c"
+
+[tool.flet.app]
+module = "main"
+```
+
+Важно:
+- `module = "main"` означает, что Flet запускает `main.py`
+- `artifact = "english-words"` дает файл `english-words.apk`
+- `bundle_id` нельзя менять между релизами, если нужно обновление поверх старой установки
+- `build_number` должен увеличиваться при каждой новой сборке для телефона
+
+## Запуск на ПК
 
 ```bash
-uv init
-# WARNING uv creates a venv without pip. But it is needed for buildozer.
-uv venv --seed  # creates a venv with pip
-uv add buildozer cython kivy androidstorage4kivy
-
+uv venv --seed
+source .venv/bin/activate
+uv pip install -r <(uv pip compile pyproject.toml)
 python3 main.py
 ```
 
----
+Если зависимости уже стоят:
 
-## Сборка APK через Google Colab (рекомендуется)
-
-Colab — бесплатный облачный Linux с уже настроенным окружением.  
-Ничего не нужно устанавливать локально.
-
-### Шаг 1 — Открыть Colab
-
-Перейти на [colab.research.google.com](https://colab.research.google.com) → **New notebook**
-
-### Шаг 2 — Установить зависимости
-
-Создать ячейку и запустить:
-
-```python
-%%bash
-pip install buildozer cython virtualenv
-apt-get install -y \
-    python3-pip \
-    default-jdk \
-    libffi-dev \
-    libssl-dev \
-    automake \
-    autoconf \
-    libtool \
-    unzip \
-    zip
+```bash
+source .venv/bin/activate
+python3 main.py
 ```
 
-### Шаг 3 — Загрузить файлы проекта
+## Сборка APK в Google Colab
+
+Это основной способ сборки APK.
+
+### 1. Открыть Colab
+
+Перейти на [colab.research.google.com](https://colab.research.google.com) и создать новый notebook.
+
+### 2. Установить Flet
+
+```python
+!python -m pip install --upgrade pip setuptools
+!pip install flet
+!apt-get update
+!apt-get install -y ninja-build cmake clang pkg-config
+```
+
+### 3. Загрузить файлы проекта
 
 ```python
 from google.colab import files
 uploaded = files.upload()
-# Загрузить: main.py, database.py, buildozer.spec, README.md
-# Если есть иконка — загрузить icon.png тоже
-# Для release-сборки также загрузить my-release-key.jks
 ```
 
-### Шаг 4 — Настроить release-подпись
+Загрузить минимум:
+- `main.py`
+- `database.py`
+- `pyproject.toml`
+- `icon_android.png`
+- `my-release-key.jks`
+
+Если нужна стартовая база или импорт:
+- `words.db`
+- `data/words.txt`
+- `data/notes.txt`
+- `data/import_txt_to_db.py`
+
+### 4. Подготовить иконки для Flet
+
+Flet ищет иконки в папке `assets`, а не в корне проекта.
 
 ```python
-import os
-os.environ["P4A_RELEASE_KEYSTORE"] = "/content/my-release-key.jks"
-os.environ["P4A_RELEASE_KEYALIAS"] = "englishwords"
-os.environ["P4A_RELEASE_KEYSTORE_PASSWD"] = "YOUR_KEYSTORE_PASSWORD"
-os.environ["P4A_RELEASE_KEYALIAS_PASSWD"] = "YOUR_ALIAS_PASSWORD"
+!mkdir -p assets
+!cp -f icon_android.png assets/icon_android.png
+!cp -f icon_android.png assets/icon.png
+!find assets -maxdepth 2 -type f -exec file {} \;
 ```
 
-### Шаг 5 — Собрать APK
+В выводе должно быть примерно:
+
+```text
+assets/icon_android.png: PNG image data, 512 x 512
+assets/icon.png: PNG image data, 512 x 512
+```
+
+### 5. Настроить подпись APK
 
 ```python
-%%bash
-yes | buildozer android release 2>&1 | tail -50
+%env FLET_ANDROID_SIGNING_KEY_STORE=/content/my-release-key.jks
+%env FLET_ANDROID_SIGNING_KEY_ALIAS=englishwords
+%env FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD=3190506
+%env FLET_ANDROID_SIGNING_KEY_PASSWORD=3190506
 ```
 
-`yes |` автоматически принимает все лицензии Android SDK.  
-Первая сборка занимает **15–25 минут** — скачивает Android SDK, NDK, компилирует Python под ARM. Это нормально, просто ждать.
+Для обновлений поверх старой версии нужен тот же `.jks`, тот же alias и тот же `bundle_id`.
 
-### Шаг 6 — Скачать APK
+### 6. Собрать APK
+
+Перед каждой новой сборкой увеличивать `--build-number`.
+
+Пример для версии `0.2.1` и build number `3`:
+
+```python
+!flet build apk --clear-cache -v --build-version 0.2.0 --build-number 2
+!git config --global --add safe.directory /root/flutter
+!git config --global --add safe.directory /root/flutter/3.41.4
+```
+
+В логе должны быть строки:
+
+```text
+Found "icon" image at /content/assets/icon.png
+Found "icon_android" image at /content/assets/icon_android.png
+Customized app icons
+Generated app icons
+Renamed build output from app-release.apk to english-words.apk
+```
+
+Готовый файл будет здесь:
+
+```text
+build/apk/english-words.apk
+```
+
+### 7. Проверить, что иконки попали в APK
+
+```python
+!unzip -l build/apk/english-words.apk | grep -E 'mipmap-.*/ic_launcher|mipmap-anydpi'
+```
+
+Если выводит `mipmap-*/ic_launcher.png`, значит иконки внутри APK есть. Если телефон все равно показывает старую иконку, это может быть кэш лаунчера: удалить приложение, поставить заново, при необходимости перезагрузить телефон.
+
+### 8. Скачать APK
 
 ```python
 from google.colab import files
-import glob
-apk = glob.glob('bin/*.apk')[0]
-print('Скачиваем:', apk)
-files.download(apk)
+files.download("build/apk/english-words.apk")
 ```
-
-APK появится в папке загрузок на компьютере.
-
----
 
 ## Установка на телефон
 
-### Способ 1 — через Telegram (самый простой)
+#### 1) Самый простой вариант:
 
-1. Отправить APK файл себе в Telegram (в «Избранное»)
-2. Открыть на телефоне
-3. Нажать на файл → **Установить**
-4. Разрешить установку из неизвестных источников если спросит
+1. Скачать `english-words.apk` из Colab
+2. Отправить файл себе в Telegram, Яндекс Диск или другое хранилище
+3. Открыть APK на телефоне
+4. Разрешить установку из неизвестных источников, если Android спросит
+5. Нажать **Установить**
 
-### Способ 2 — через yandex-disk
+#### 2) Через yandex-disk
 
-1. Скаченный apk закинуть в yandex-disk
-2. открыть на телефоне приложение YD и открыть apk.
-4. Далее по смыслу "разрешить, открыть и тд"
-
----
+1. Аналогично как через телеграм
 
 ## Обновление приложения
 
-**Важно: не удалять приложение** — не выгрузив бд в локальное хранилище.
+Чтобы APK обновлял приложение поверх старого, должны совпадать:
 
-Разницу в ключах еще не пофиксил, так что нужно удалить старое приложение и установить новое.  
+- `bundle_id` в `pyproject.toml`
+- ключ подписи `my-release-key.jks`
+- alias ключа `englishwords`
 
+И должен расти номер сборки:
 
----
+```python
+!flet build apk --clear-cache -v --build-version 0.2.2 --build-number 4
+```
+
+Если Android ставит приложение как второе, значит `bundle_id` у нового APK отличается от установленного приложения.
+
+Если Android не дает обновить приложение, часто причина в другой подписи или в том, что `build-number` не увеличен.
 
 ## Где хранится база данных
 
 На Android рабочая база лежит во внутренней папке приложения:
-```
-/data/data/org.englishwords/files/words.db
+
+```text
+/data/data/org.englishwords.englishwords/files/words.db
 ```
 
 Эта папка:
-- ✅ Сохраняется при обновлении приложения
-- ✅ Бэкапится Google если включен Google Backup
-- ❌ Удаляется при полном удалении приложения
+- сохраняется при обновлении приложения
+- удаляется при полном удалении приложения
+- недоступна обычным файловым менеджером без root
+
+Перед удалением приложения лучше выгрузить базу через вкладку **База**.
 
 ## Как работает база
 
-Сценарий сейчас такой:
-
-1. При первом запуске приложение создает свою локальную `words.db`
-2. Если у тебя уже есть старая база, во вкладке **База** можно нажать `Выбрать файл БД`
-3. Выбранный `.db` копируется внутрь приложения и становится текущей рабочей базой
-4. На Android кнопка `Выгрузить в удаленное хранилище` открывает `Поделиться`, где можно выбрать Яндекс Диск
-
-Важно:
-- приложение работает с локальной копией базы
-- выгрузка в Яндекс Диск сейчас идет через Android share sheet
-- при такой схеме Android может создавать временные копии в `Documents/English Words`
+1. При первом запуске приложение создает локальную `words.db`
+2. Во вкладке **База** можно выбрать существующий `.db`
+3. Выбранная база копируется внутрь приложения и становится рабочей
+4. Выгрузка базы идет через системное меню Android **Поделиться**
 
 ## Импорт с ПК из txt
 
-Чтобы не набивать стартовую базу на телефоне вручную, можно подготовить txt-файлы на ПК и импортировать их в `words.db`.
-
 Файлы:
+
 - `data/words.txt`
 - `data/notes.txt`
 - `data/import_txt_to_db.py`
 
 Формат `data/words.txt`:
 
-```txt
+```text
 hello | привет
 take off | взлетать
 mistake | ошибка
@@ -183,7 +245,7 @@ mistake | ошибка
 
 Формат `data/notes.txt`:
 
-```txt
+```text
 Past Simple
 Used for finished actions in the past.
 Example: I worked yesterday.
@@ -199,18 +261,11 @@ the - for something specific
 python3 data/import_txt_to_db.py
 ```
 
-Если нужно сначала очистить таблицы `words` и `notes`, а потом загрузить все заново:
-
-## Важно  
-Скрипт не удаляет записи в бд, а только добавляет поверх новые. Если нужно полностью все удалить то через само приложение или удалить db.  
+Полная замена таблиц перед импортом:
 
 ```bash
 python3 data/import_txt_to_db.py --replace
 ```
-
-По умолчанию скрипт пишет в локальный файл проекта `words.db`.
-
----
 
 ## Поиск
 
@@ -218,84 +273,51 @@ python3 data/import_txt_to_db.py --replace
 
 | Ввод | Где ищет | Пример |
 |------|----------|--------|
-| латиница | в колонке «слово» | `take` найдёт `mistake`, `take off`, `undertake` |
-| кириллица | в колонке «перевод» | `ошиб` найдёт `ошибка`, `ошибиться` |
+| латиница | в колонке "слово" | `take` найдет `mistake`, `take off`, `undertake` |
+| кириллица | в колонке "перевод" | `ошиб` найдет `ошибка`, `ошибиться` |
 | пусто | везде | показать все записи |
 
----
+## Частые проблемы
 
-## Иконка приложения
+**Flet пишет `app_flet.py not found`**
 
-Положить файл `icon.png` (512×512 пикселей, квадратный) рядом с `main.py`.
+В `pyproject.toml` должна быть точка входа:
 
-В `buildozer.spec` раскомментировать строку:
-```ini
-icon.filename = %(source.dir)s/icon.png
+```toml
+[tool.flet.app]
+module = "main"
 ```
 
-Buildozer сам нарежет нужные размеры для всех плотностей экрана.
+**Иконка не применяется**
 
----
+В Colab перед сборкой выполнить:
 
-## Release-сборка (В процессе правки)
-
-Для обновлений поверх старой версии нужен один и тот же ключ подписи.
-
-Создать ключ один раз:
-
-```bash
-keytool -genkey -v \
-  -keystore my-release-key.jks \
-  -keyalg RSA \
-  -keysize 2048 \
-  -validity 10000 \
-  -alias englishwords
-```
-
-Дальше:
-- хранить `my-release-key.jks`
-- не менять `alias`
-- не терять пароли
-- всегда собирать release этим же ключом
-- перед каждым релизом увеличивать `android.numeric_version` в `buildozer.spec`
-
----
-
-## Известные проблемы и решения
-
-**Приложение занимает четверть экрана**  
-В `main.py` должна быть строка:
 ```python
-from kivy.utils import platform
-if platform != 'android':
-    Window.size = (400, 700)
-```
-Без проверки `platform` на Android окно рисуется неправильно.
-
-**buildozer: No module named distutils**  
-```bash
-pip install setuptools
+!mkdir -p assets
+!cp -f icon_android.png assets/icon_android.png
+!cp -f icon_android.png assets/icon.png
 ```
 
-**buildozer: No module named pip**  
-```bash
-# Пересоздать venv с pip внутри
-uv venv --seed
-source .venv/bin/activate
-uv pip install buildozer cython setuptools
+Потом собирать с `--clear-cache -v` и проверить лог на строки `Found "icon"`.
+
+**APK называется не `english-words.apk`**
+
+В `pyproject.toml` должно быть:
+
+```toml
+[tool.flet]
+artifact = "english-words"
 ```
 
-**Colab: buildozer запущен от root**  
-Использовать `yes |` перед командой — он автоматически отвечает на все вопросы:
-```bash
-yes | buildozer android release
+**Приложение ставится вторым, а не обновляет старое**
+
+Проверить, что `bundle_id` не менялся:
+
+```toml
+[tool.flet]
+bundle_id = "org.englishwords.englishwords"
 ```
 
-**Новая версия не ставится поверх старой**
-- проверить, что `package.name` и `package.domain` не менялись
-- использовать тот же `my-release-key.jks`
-- увеличить `android.numeric_version`
+**Flutter doctor ругается на Chrome или Linux desktop**
 
-**Выгрузка на Android**
-- база выгружается через системное меню `Поделиться`
-- для отправки в облако выбрать Яндекс Диск в списке приложений
+Для сборки Android APK это не критично. Важно, чтобы была Android toolchain.

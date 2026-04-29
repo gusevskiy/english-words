@@ -1,0 +1,22 @@
+[project]
+name = "english-words"
+version = "0.2.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "flet",
+    "setuptools>=82.0.1",
+]
+
+[tool.flet]
+product = "English Words"
+artifact = "english-words"
+bundle_id = "org.englishwords.englishwords"
+build_number = 2
+
+[tool.flet.android]
+adaptive_icon_background = "#10151c"
+
+[tool.flet.app]
+module = "main"

@@ -13,7 +13,7 @@ wheels/
 *.lock
 *.buildozer
 *.apk
-*.toml
+# *.toml
 *.python-version
 *.json
 .codex
