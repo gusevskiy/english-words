@@ -15,6 +15,17 @@ else:
     platform = kivy_platform
 
 
+def _lower(s):
+    """
+    Unicode-aware lower для SQLite.
+    Встроенный LOWER() знает только ASCII — кириллица остаётся без изменений.
+    Регистрируется как пользовательская функция ulow() в каждом соединении.
+    """
+    if s is None:
+        return None
+    return s.lower()
+
+
 class DB:
     """Обертка над SQLite и сценариями импорта/экспорта файла БД."""
 
@@ -90,6 +101,15 @@ class DB:
             output_stream.flush()
         finally:
             output_stream.close()
+
+    def _connect(self):
+        """
+        Открыть новое SQLite-соединение с текущей рабочей базой.
+        Регистрирует функцию ulow() для регистронезависимого поиска по Unicode.
+        """
+        con = sqlite3.connect(self.path)
+        con.create_function('ulow', 1, _lower)
+        return con
 
     def load_from_uri(self, uri):
         """
@@ -223,10 +243,6 @@ class DB:
             print(f"Ошибка сохранения копии БД: {e}")
             return False
 
-    def _connect(self):
-        """Открыть новое SQLite-соединение с текущей рабочей базой."""
-        return sqlite3.connect(self.path)
-    
     def _init(self):
         """
         Инициализировать схему БД.
@@ -275,9 +291,7 @@ class DB:
         
         con.commit()
         con.close()
-    
-    # ... остальные методы (add, delete, search, note_add и т.д.) остаются без изменений ...
-    
+
     def add(self, word, translate):
         """Добавить пару слово-перевод в таблицу words."""
         word = word.strip()
@@ -301,7 +315,11 @@ class DB:
         con.close()
     
     def search(self, text):
-        """Искать слова по word или translate в зависимости от типа запроса."""
+        """
+        Искать слова по word или translate в зависимости от типа запроса.
+        Регистронезависимо для любых Unicode-символов (кириллица, латиница и др.)
+        благодаря пользовательской функции ulow().
+        """
         text = text.strip()
         con = self._connect()
         con.row_factory = sqlite3.Row
@@ -309,19 +327,21 @@ class DB:
         
         if text == '':
             cur.execute(
-                'SELECT id, word, translate FROM words ORDER BY LOWER(word), word LIMIT ?',
+                'SELECT id, word, translate FROM words ORDER BY ulow(word), word LIMIT ?',
                 (self.LIST_LIMIT,)
             )
         elif self._is_cyrillic(text):
             cur.execute(
                 'SELECT id, word, translate FROM words'
-                ' WHERE translate LIKE ? ORDER BY LOWER(translate), translate LIMIT ?',
+                ' WHERE ulow(translate) LIKE ulow(?)'
+                ' ORDER BY ulow(translate), translate LIMIT ?',
                 ('%' + text + '%', self.LIST_LIMIT)
             )
         else:
             cur.execute(
                 'SELECT id, word, translate FROM words'
-                ' WHERE word LIKE ? ORDER BY LOWER(word), word LIMIT ?',
+                ' WHERE ulow(word) LIKE ulow(?)'
+                ' ORDER BY ulow(word), word LIMIT ?',
                 ('%' + text + '%', self.LIST_LIMIT)
             )
         
@@ -368,7 +388,7 @@ class DB:
         con.row_factory = sqlite3.Row
         cur = con.cursor()
         cur.execute(
-            'SELECT id, title, body, created_at FROM notes ORDER BY LOWER(title), title LIMIT ?',
+            'SELECT id, title, body, created_at FROM notes ORDER BY ulow(title), title LIMIT ?',
             (self.LIST_LIMIT,)
         )
         rows = [dict(r) for r in cur.fetchall()]
@@ -376,20 +396,24 @@ class DB:
         return rows
     
     def notes_search(self, text):
-        """Искать заметки по заголовку."""
+        """
+        Искать заметки по заголовку.
+        Регистронезависимо для любых Unicode-символов благодаря ulow().
+        """
         text = text.strip()
         con = self._connect()
         con.row_factory = sqlite3.Row
         cur = con.cursor()
         if text == '':
             cur.execute(
-                'SELECT id, title, body, created_at FROM notes ORDER BY LOWER(title), title LIMIT ?',
+                'SELECT id, title, body, created_at FROM notes ORDER BY ulow(title), title LIMIT ?',
                 (self.LIST_LIMIT,)
             )
         else:
             cur.execute(
                 'SELECT id, title, body, created_at FROM notes'
-                ' WHERE title LIKE ? ORDER BY LOWER(title), title LIMIT ?',
+                ' WHERE ulow(title) LIKE ulow(?)'
+                ' ORDER BY ulow(title), title LIMIT ?',
                 ('%' + text + '%', self.LIST_LIMIT)
             )
         rows = [dict(r) for r in cur.fetchall()]
